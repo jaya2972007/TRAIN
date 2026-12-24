@@ -776,6 +776,30 @@
   function draw() {
     ctx.clearRect(0, 0, W, H);
 
+    // Level 1 Station & animated station lights
+    if (level === 1) {
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(40, 210, 120, 14);
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "bold 10px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("CENTRAL STATION", 100, 238);
+
+      const t = performance.now() / 300;
+      [60, 100, 140].forEach((lx, i) => {
+        const alpha = 0.35 + 0.3 * Math.sin(t + i * 1.4);
+        ctx.save();
+        const grad = ctx.createRadialGradient(lx, 202, 2, lx, 202, 22);
+        grad.addColorStop(0, `rgba(253, 224, 71, ${alpha.toFixed(2)})`);
+        grad.addColorStop(1, "rgba(253, 224, 71, 0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(lx, 202, 22, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+    }
+
     // Night Station backdrop for Level 5
     if (level === 5) {
       ctx.fillStyle = "#020617";
@@ -867,6 +891,25 @@
 
     drawJunction(positions[0], "J1", j1Mode, blueTrain.lockedJ1, appJ1);
     drawJunction(positions[1], "J2", j2Mode, blueTrain.lockedJ2, appJ2);
+
+    // Railway signals for Level 1
+    if (level === 1) {
+      [
+        { pos: positions[0], waiting: raceState === "decision_j1", locked: blueTrain.lockedJ1 },
+        { pos: positions[1], waiting: raceState === "decision_j2", locked: blueTrain.lockedJ2 }
+      ].forEach((sig) => {
+        ctx.save();
+        ctx.fillStyle = "#475569";
+        ctx.fillRect(sig.pos.x - 24, sig.pos.y - 42, 4, 26);
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(sig.pos.x - 28, sig.pos.y - 48, 12, 14);
+        ctx.beginPath();
+        ctx.arc(sig.pos.x - 22, sig.pos.y - 41, 4, 0, Math.PI * 2);
+        ctx.fillStyle = sig.waiting ? "#f59e0b" : sig.locked ? "#ef4444" : "#22c55e";
+        ctx.fill();
+        ctx.restore();
+      });
+    }
     if (level >= 2) {
       const j2Len = pathLength(blueTrain.activeJ2 === "short" ? seg.j2Short : seg.j2Long);
       const mid2Len = pathLength(seg.mid2);
