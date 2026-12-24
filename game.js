@@ -400,25 +400,27 @@
       }
     }
 
-    blueTrain.dist = nextBlueDist;
+    // Check maintenance cart sprite overlap in Level 3: stop Blue engine until cart clears, keep Red moving
+    let blueBlocked = false;
+    if (level === 3) {
+      const nextBluePose = samplePath(getActiveBluePath(), nextBlueDist);
+      const carts = getMaintenanceCarts();
+      for (const cart of carts) {
+        if (Math.hypot(nextBluePose.x - cart.x, nextBluePose.y - cart.y) < 34) {
+          blueBlocked = true;
+          break;
+        }
+      }
+    }
+
+    if (!blueBlocked) {
+      blueTrain.dist = nextBlueDist;
+    }
     redTrain.dist += redTrain.speed * dt;
 
     const bluePath = getActiveBluePath();
     const blueTotal = pathLength(bluePath);
     const redTotal = pathLength(redPath);
-
-    // Check maintenance cart collisions in Level 3
-    if (level === 3) {
-      const bluePose = samplePath(bluePath, blueTrain.dist);
-      const carts = getMaintenanceCarts();
-      for (const cart of carts) {
-        if (Math.hypot(bluePose.x - cart.x, bluePose.y - cart.y) < 32) {
-          raceState = "lost";
-          winnerText = "CRASH! Hit a maintenance cart — Retry!";
-          return;
-        }
-      }
-    }
 
     const blueNose = blueTrain.dist + NOSE_OFFSET;
     const redNose = redTrain.dist + NOSE_OFFSET;
