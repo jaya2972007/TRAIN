@@ -359,20 +359,20 @@
         return;
       }
     } else {
-      // Level 2: no training pauses — lock junctions as Blue passes them
-      if (!blueTrain.lockedJ1 && nextBlueDist >= startLen) {
+      // Level 2: no training pauses — lock each branch as the engine nose enters its junction
+      if (!blueTrain.lockedJ1 && nextBlueDist + NOSE_OFFSET >= startLen) {
         blueTrain.lockedJ1 = true;
       }
       const j1Len = pathLength(blueTrain.activeJ1 === "short" ? seg.j1Short : seg.j1Long);
       const mid1Len = pathLength(seg.mid1);
       const j2TriggerDist = startLen + j1Len + mid1Len;
-      if (!blueTrain.lockedJ2 && nextBlueDist >= j2TriggerDist) {
+      if (!blueTrain.lockedJ2 && nextBlueDist + NOSE_OFFSET >= j2TriggerDist) {
         blueTrain.lockedJ2 = true;
       }
       const j2Len = pathLength(blueTrain.activeJ2 === "short" ? seg.j2Short : seg.j2Long);
       const mid2Len = pathLength(seg.mid2);
       const j3TriggerDist = j2TriggerDist + j2Len + mid2Len;
-      if (!blueTrain.lockedJ3 && nextBlueDist >= j3TriggerDist) {
+      if (!blueTrain.lockedJ3 && nextBlueDist + NOSE_OFFSET >= j3TriggerDist) {
         blueTrain.lockedJ3 = true;
       }
     }
