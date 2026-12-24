@@ -1062,7 +1062,11 @@
 
       ctx.fillStyle = "#94a3b8";
       ctx.font = "14px system-ui, sans-serif";
-      ctx.fillText("Press R or click Retry to race again", W / 2, H / 2 + 24);
+      if (level === 5 && raceState === "won") {
+        ctx.fillText(`FINAL SCORE: ${score} pts | Time: ${elapsed.toFixed(1)}s — Press R to Replay`, W / 2, H / 2 + 24);
+      } else {
+        ctx.fillText("Press R or click Retry to race again", W / 2, H / 2 + 24);
+      }
       ctx.restore();
     }
   }
