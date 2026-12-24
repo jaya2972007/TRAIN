@@ -14,6 +14,7 @@
   const nextLevelBtn = document.getElementById("nextLevelBtn");
   const nextLevel3Btn = document.getElementById("nextLevel3Btn");
   const nextLevel4Btn = document.getElementById("nextLevel4Btn");
+  const nextLevel5Btn = document.getElementById("nextLevel5Btn");
   const restartBtn = document.getElementById("restartBtn");
 
   const W = canvas.width;
@@ -26,6 +27,7 @@
   let level2Unlocked = false;
   let level3Unlocked = false;
   let level4Unlocked = false;
+  let level5Unlocked = false;
   let score = 0;
   let elapsed = 0;
   let lastTime = 0;
@@ -136,7 +138,7 @@
 
   function getSegments() {
     if (level === 1) return blueSegmentsL1;
-    if (level === 4) return blueSegmentsL4;
+    if (level >= 4) return blueSegmentsL4;
     return blueSegmentsL2;
   }
 
@@ -157,7 +159,7 @@
         { x: 500, y: 175, label: "J2" }
       ];
     }
-    if (level === 4) {
+    if (level >= 4) {
       return [
         { x: 120, y: 175, label: "J1" },
         { x: 290, y: 175, label: "J2" },
@@ -217,7 +219,7 @@
       pts.push(...seg.mid2.slice(1));
       pts.push(...j3Pts.slice(1));
     }
-    if (level === 4) {
+    if (level >= 4) {
       const j4Pts = j4Mode === "short" ? seg.j4Short : seg.j4Long;
       pts.push(...seg.mid3.slice(1));
       pts.push(...j4Pts.slice(1));
@@ -266,7 +268,7 @@
     raceState = "running";
     winnerText = "";
 
-    blueTrain.speed = level === 1 ? 145 : level === 2 ? 175 : level === 3 ? 205 : 225;
+    blueTrain.speed = level === 1 ? 145 : level === 2 ? 175 : level === 3 ? 205 : level === 4 ? 225 : 240;
     blueTrain.dist = 0;
     blueTrain.lockedJ1 = false;
     blueTrain.lockedJ2 = false;
@@ -288,23 +290,24 @@
       shortTotal += pathLength(seg.mid2) + pathLength(seg.j3Short);
       longTotal += pathLength(seg.mid2) + pathLength(seg.j3Long);
     }
-    if (level === 4) {
+    if (level >= 4) {
       baseLen += pathLength(seg.mid3);
       shortTotal += pathLength(seg.mid3) + pathLength(seg.j4Short);
       longTotal += pathLength(seg.mid3) + pathLength(seg.j4Long);
     }
     const avgBlueTime = ((shortTotal + longTotal) / 2) / blueTrain.speed;
-    const levelFactor = level === 1 ? 1.0 : level === 2 ? 0.96 : level === 3 ? 0.92 : 0.90;
+    const levelFactor = level === 1 ? 1.0 : level === 2 ? 0.96 : level === 3 ? 0.92 : level === 4 ? 0.90 : 0.88;
     redTrain.speed = pathLength(redPath) / (avgBlueTime * levelFactor);
 
     levelEl.textContent = level;
     j3Btn.style.display = level >= 2 ? "inline-block" : "none";
-    j4Btn.style.display = level === 4 ? "inline-block" : "none";
+    j4Btn.style.display = level >= 4 ? "inline-block" : "none";
     continueBtn.style.display = "none";
     lvl1Btn.style.display = level >= 2 ? "inline-block" : "none";
     nextLevelBtn.style.display = level !== 2 && level2Unlocked ? "inline-block" : "none";
     nextLevel3Btn.style.display = level !== 3 && level3Unlocked ? "inline-block" : "none";
     nextLevel4Btn.style.display = level !== 4 && level4Unlocked ? "inline-block" : "none";
+    nextLevel5Btn.style.display = level !== 5 && level5Unlocked ? "inline-block" : "none";
     timerEl.textContent = "0.0s";
   }
 
@@ -330,7 +333,7 @@
     if (!blueTrain.lockedJ2) {
       blueTrain.activeJ2 = j2Mode;
     }
-    if (level === 4) {
+    if (level >= 4) {
       j4Mode = j2Mode === "short" ? "long" : "short";
       if (!blueTrain.lockedJ4) {
         blueTrain.activeJ4 = j4Mode;
@@ -349,7 +352,7 @@
   }
 
   function toggleJ4() {
-    if (level !== 4 || raceState === "won" || raceState === "lost" || raceState === "tie") return;
+    if (level < 4 || raceState === "won" || raceState === "lost" || raceState === "tie") return;
     j4Mode = j4Mode === "short" ? "long" : "short";
     if (!blueTrain.lockedJ4) {
       blueTrain.activeJ4 = j4Mode;
@@ -392,6 +395,10 @@
   });
   nextLevel4Btn.addEventListener("click", () => {
     level = 4;
+    resetRace();
+  });
+  nextLevel5Btn.addEventListener("click", () => {
+    level = 5;
     resetRace();
   });
   restartBtn.addEventListener("click", resetRace);
@@ -442,7 +449,7 @@
       pts.push(...seg.mid2.slice(1));
       pts.push(...j3Pts.slice(1));
     }
-    if (level === 4) {
+    if (level >= 4) {
       const j4Pts = blueTrain.activeJ4 === "short" ? seg.j4Short : seg.j4Long;
       pts.push(...seg.mid3.slice(1));
       pts.push(...j4Pts.slice(1));
@@ -498,7 +505,7 @@
       if (!blueTrain.lockedJ3 && nextBlueDist + NOSE_OFFSET >= j3TriggerDist) {
         blueTrain.lockedJ3 = true;
       }
-      if (level === 4) {
+      if (level >= 4) {
         const j3Len = pathLength(blueTrain.activeJ3 === "short" ? seg.j3Short : seg.j3Long);
         const mid3Len = pathLength(seg.mid3);
         const j4TriggerDist = j3TriggerDist + j3Len + mid3Len;
@@ -552,7 +559,7 @@
         if (blueTrain.activeJ1 === "short") shortCount++;
         if (blueTrain.activeJ2 === "short") shortCount++;
         if (level >= 2 && blueTrain.activeJ3 === "short") shortCount++;
-        if (level === 4 && blueTrain.activeJ4 === "short") shortCount++;
+        if (level >= 4 && blueTrain.activeJ4 === "short") shortCount++;
 
         const shortcutPts = shortCount * 100;
         const finishBonus = Math.max(10, Math.round(100 - elapsed * 10));
@@ -571,6 +578,12 @@
           level4Unlocked = true;
           nextLevel4Btn.style.display = "inline-block";
           winnerText = `LEVEL 3 VICTORY! +${totalPts} pts (${shortCount}×100 + ${finishBonus} bonus) — Level 4 Unlocked!`;
+        } else if (level === 4 && !level5Unlocked) {
+          level5Unlocked = true;
+          nextLevel5Btn.style.display = "inline-block";
+          winnerText = `LEVEL 4 VICTORY! +${totalPts} pts (${shortCount}×100 + ${finishBonus} bonus) — Level 5 Unlocked!`;
+        } else if (level === 5) {
+          winnerText = `LEVEL 5 VICTORY! +${totalPts} pts (${shortCount}×100 + ${finishBonus} bonus)`;
         } else if (level === 4) {
           winnerText = `LEVEL 4 VICTORY! +${totalPts} pts (${shortCount}×100 + ${finishBonus} bonus)`;
         } else {
@@ -730,6 +743,32 @@
   function draw() {
     ctx.clearRect(0, 0, W, H);
 
+    // Night Station backdrop for Level 5
+    if (level === 5) {
+      ctx.fillStyle = "#020617";
+      ctx.fillRect(0, 0, W, H);
+
+      // Station platform & warm lamps
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(40, 210, 120, 16);
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "bold 10px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("NIGHT STATION", 100, 240);
+
+      for (const lx of [65, 135, 840]) {
+        ctx.save();
+        const grad = ctx.createRadialGradient(lx, 200, 2, lx, 200, 34);
+        grad.addColorStop(0, "rgba(253, 224, 71, 0.55)");
+        grad.addColorStop(1, "rgba(253, 224, 71, 0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(lx, 200, 34, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
     // Subtle background grid
     ctx.strokeStyle = "rgba(148, 163, 184, 0.06)";
     ctx.lineWidth = 1;
@@ -757,7 +796,7 @@
       drawTrack(j3Inactive, "rgba(56, 189, 248, 0.25)", 6, true);
     }
 
-    if (level === 4) {
+    if (level >= 4) {
       const j4Inactive = j4Mode === "short" ? seg.j4Long : seg.j4Short;
       drawTrack(j4Inactive, "rgba(56, 189, 248, 0.25)", 6, true);
     }
@@ -767,8 +806,8 @@
     drawTrack(activeBlue, "#0284c7", 12, false, true);
     drawTrack(activeBlue, "#7dd3fc", 4, false, true);
 
-    // Preview both affected rails (J2 and J4) with arrows in Level 4
-    if (level === 4) {
+    // Preview both affected rails (J2 and J4) with arrows in Level 4+
+    if (level >= 4) {
       const j2Pts = j2Mode === "short" ? seg.j2Short : seg.j2Long;
       const j4Pts = j4Mode === "short" ? seg.j4Short : seg.j4Long;
       drawArrowOnPath(j2Pts, "#facc15");
@@ -801,7 +840,7 @@
       const j3Trigger = j2Trigger + j2Len + mid2Len;
       const appJ3 = !blueTrain.lockedJ3 && nose >= j3Trigger - 90 && nose < j3Trigger;
       drawJunction(positions[2], "J3", j3Mode, blueTrain.lockedJ3, appJ3);
-      if (level === 4) {
+      if (level >= 4) {
         const j3Len = pathLength(blueTrain.activeJ3 === "short" ? seg.j3Short : seg.j3Long);
         const mid3Len = pathLength(seg.mid3);
         const j4Trigger = j3Trigger + j3Len + mid3Len;
@@ -894,6 +933,28 @@
     // Draw trains
     const bluePose = samplePath(getActiveBluePath(), blueTrain.dist);
     const redPose = samplePath(redPath, redTrain.dist);
+
+    // Night Station headlight beams for Level 5
+    if (level === 5) {
+      for (const pose of [bluePose, redPose]) {
+        ctx.save();
+        ctx.translate(pose.x, pose.y);
+        ctx.rotate(pose.angle);
+        const beam = ctx.createLinearGradient(20, 0, 105, 0);
+        beam.addColorStop(0, "rgba(254, 240, 138, 0.5)");
+        beam.addColorStop(1, "rgba(254, 240, 138, 0)");
+        ctx.fillStyle = beam;
+        ctx.beginPath();
+        ctx.moveTo(20, -6);
+        ctx.lineTo(105, -24);
+        ctx.lineTo(105, 24);
+        ctx.lineTo(20, 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
     drawTrain(bluePose, "#0284c7", "#7dd3fc", "BLUE");
     drawTrain(redPose, "#dc2626", "#fca5a5", "RED");
 
