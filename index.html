@@ -111,6 +111,7 @@
   <div class="hud">
     <div class="title">TRAIN SWITCH RACE</div>
     <div class="stats">
+      <div><span class="stat-label">Level</span><span id="levelVal">1</span></div>
       <div><span class="stat-label">Score</span><span id="scoreVal">0</span></div>
       <div><span class="stat-label">Time</span><span id="timerVal">0.0s</span></div>
     </div>
@@ -118,7 +119,8 @@
       <button id="j1Btn" title="Toggle Junction 1 (Key 1)">J1: SHORT</button>
       <button id="j2Btn" title="Toggle Junction 2 (Key 2)">J2: LONG</button>
       <button id="continueBtn" class="primary" style="display: none;" title="Continue Race (Space/Enter)">Continue</button>
-      <button id="restartBtn" class="primary" title="Restart Race (Key R)">Restart</button>
+      <button id="nextLevelBtn" class="primary" style="display: none;" title="Play Level 2">Level 2</button>
+      <button id="restartBtn" class="primary" title="Retry Level (Key R)">Retry</button>
     </div>
   </div>
   <canvas id="gameCanvas" width="960" height="500"></canvas>

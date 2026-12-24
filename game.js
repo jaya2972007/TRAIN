@@ -2,11 +2,13 @@
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
 
+  const levelEl = document.getElementById("levelVal");
   const scoreEl = document.getElementById("scoreVal");
   const timerEl = document.getElementById("timerVal");
   const j1Btn = document.getElementById("j1Btn");
   const j2Btn = document.getElementById("j2Btn");
   const continueBtn = document.getElementById("continueBtn");
+  const nextLevelBtn = document.getElementById("nextLevelBtn");
   const restartBtn = document.getElementById("restartBtn");
 
   const W = canvas.width;
@@ -15,10 +17,12 @@
   const NOSE_OFFSET = 22;
 
   // Game state
+  let level = 1;
+  let level2Unlocked = false;
   let score = 0;
   let elapsed = 0;
   let lastTime = 0;
-  let raceState = "running"; // "running" | "decision_j1" | "decision_j2" | "won" | "lost"
+  let raceState = "running"; // "running" | "decision_j1" | "decision_j2" | "won" | "lost" | "tie"
   let winnerText = "";
 
   // Junction states for Blue track: "short" or "long"
@@ -132,6 +136,7 @@
     raceState = "running";
     winnerText = "";
 
+    blueTrain.speed = level === 1 ? 145 : 175;
     blueTrain.dist = 0;
     blueTrain.lockedJ1 = false;
     blueTrain.lockedJ2 = false;
@@ -144,9 +149,12 @@
     const shortTotal = baseLen + pathLength(blueSegments.j1Short) + pathLength(blueSegments.j2Short);
     const longTotal = baseLen + pathLength(blueSegments.j1Long) + pathLength(blueSegments.j2Long);
     const avgBlueTime = ((shortTotal + longTotal) / 2) / blueTrain.speed;
-    redTrain.speed = pathLength(redPath) / avgBlueTime;
+    const levelFactor = level === 1 ? 1.0 : 0.94;
+    redTrain.speed = pathLength(redPath) / (avgBlueTime * levelFactor);
 
+    levelEl.textContent = level;
     continueBtn.style.display = "none";
+    nextLevelBtn.style.display = level === 1 && level2Unlocked ? "inline-block" : "none";
     timerEl.textContent = "0.0s";
   }
 
@@ -188,6 +196,10 @@
   j1Btn.addEventListener("click", toggleJ1);
   j2Btn.addEventListener("click", toggleJ2);
   continueBtn.addEventListener("click", continueRace);
+  nextLevelBtn.addEventListener("click", () => {
+    level = 2;
+    resetRace();
+  });
   restartBtn.addEventListener("click", resetRace);
 
   window.addEventListener("keydown", (e) => {
@@ -286,7 +298,13 @@
         const bonus = Math.max(10, Math.round(100 - elapsed * 10));
         score += 100 + bonus;
         scoreEl.textContent = score;
-        winnerText = `BLUE WINS! +${100 + bonus} pts`;
+        if (level === 1 && !level2Unlocked) {
+          level2Unlocked = true;
+          nextLevelBtn.style.display = "inline-block";
+          winnerText = `BLUE WINS! +${100 + bonus} pts — Level 2 Unlocked!`;
+        } else {
+          winnerText = `BLUE WINS! +${100 + bonus} pts`;
+        }
       } else {
         raceState = "lost";
         winnerText = "RED WINS! Try switching to SHORT.";
@@ -482,7 +500,7 @@
 
       ctx.fillStyle = "#94a3b8";
       ctx.font = "14px system-ui, sans-serif";
-      ctx.fillText("Press R or click Restart to race again", W / 2, H / 2 + 24);
+      ctx.fillText("Press R or click Retry to race again", W / 2, H / 2 + 24);
       ctx.restore();
     }
   }
