@@ -118,14 +118,16 @@
     <div class="controls">
       <button id="j1Btn" title="Toggle Junction 1 (Key 1)">J1: SHORT</button>
       <button id="j2Btn" title="Toggle Junction 2 (Key 2)">J2: LONG</button>
+      <button id="j3Btn" style="display: none;" title="Toggle Junction 3 (Key 3)">J3: SHORT</button>
       <button id="continueBtn" class="primary" style="display: none;" title="Continue Race (Space/Enter)">Continue</button>
+      <button id="lvl1Btn" style="display: none;" title="Play Level 1">Level 1</button>
       <button id="nextLevelBtn" class="primary" style="display: none;" title="Play Level 2">Level 2</button>
       <button id="restartBtn" class="primary" title="Retry Level (Key R)">Retry</button>
     </div>
   </div>
   <canvas id="gameCanvas" width="960" height="500"></canvas>
   <div class="hint">
-    Click levers or press <kbd>1</kbd> / <kbd>2</kbd> to switch Blue's routes. Trains &amp; clock freeze at each junction until <kbd>Continue</kbd> (<kbd>Space</kbd>). Press <kbd>R</kbd> to restart.
+    Click levers or press <kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd> to switch Blue's routes. Level 1 pauses at junctions (<kbd>Space</kbd>); Level 2 runs live! Press <kbd>R</kbd> to retry.
   </div>
   <script src="game.js"></script>
 </body>
