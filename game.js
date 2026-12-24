@@ -170,6 +170,22 @@
     return pts;
   }
 
+  // Maintenance carts for Level 3 (placed on separate shortcuts, staggered cycles)
+  function getMaintenanceCarts() {
+    if (level !== 3) return [];
+    const seg = getSegments();
+    // Staggered ping-pong cycles (0..1..0) on j1Short and j3Short; longer rails stay clear
+    const t1 = Math.abs(((elapsed * 0.45) % 2) - 1);
+    const t2 = Math.abs((((elapsed * 0.45) + 1) % 2) - 1);
+
+    const p1 = samplePath(seg.j1Short, t1 * pathLength(seg.j1Short));
+    const p2 = samplePath(seg.j3Short, t2 * pathLength(seg.j3Short));
+    return [
+      { x: p1.x, y: p1.y, angle: p1.angle },
+      { x: p2.x, y: p2.y, angle: p2.angle }
+    ];
+  }
+
   // Train state
   const blueTrain = {
     dist: 0,
@@ -390,6 +406,19 @@
     const bluePath = getActiveBluePath();
     const blueTotal = pathLength(bluePath);
     const redTotal = pathLength(redPath);
+
+    // Check maintenance cart collisions in Level 3
+    if (level === 3) {
+      const bluePose = samplePath(bluePath, blueTrain.dist);
+      const carts = getMaintenanceCarts();
+      for (const cart of carts) {
+        if (Math.hypot(bluePose.x - cart.x, bluePose.y - cart.y) < 32) {
+          raceState = "lost";
+          winnerText = "CRASH! Hit a maintenance cart — Retry!";
+          return;
+        }
+      }
+    }
 
     const blueNose = blueTrain.dist + NOSE_OFFSET;
     const redNose = redTrain.dist + NOSE_OFFSET;
@@ -622,6 +651,26 @@
       const j3Trigger = j2Trigger + j2Len + mid2Len;
       const appJ3 = !blueTrain.lockedJ3 && nose >= j3Trigger - 90 && nose < j3Trigger;
       drawJunction(positions[2], "J3", j3Mode, blueTrain.lockedJ3, appJ3);
+    }
+
+    // Draw maintenance carts (Level 3)
+    for (const cart of getMaintenanceCarts()) {
+      ctx.save();
+      ctx.translate(cart.x, cart.y);
+      ctx.rotate(cart.angle);
+      ctx.fillStyle = "#f59e0b";
+      ctx.strokeStyle = "#fef08a";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-14, -10, 28, 20, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "bold 9px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("CART", 0, 0);
+      ctx.restore();
     }
 
     // Draw trains
