@@ -402,15 +402,22 @@
         }, 1500);
       } else if (blueCrossed && (!redCrossed || blueOver > redOver)) {
         raceState = "won";
-        const bonus = Math.max(10, Math.round(100 - elapsed * 10));
-        score += 100 + bonus;
+        let shortCount = 0;
+        if (blueTrain.activeJ1 === "short") shortCount++;
+        if (blueTrain.activeJ2 === "short") shortCount++;
+        if (level === 2 && blueTrain.activeJ3 === "short") shortCount++;
+
+        const shortcutPts = shortCount * 100;
+        const finishBonus = Math.max(10, Math.round(100 - elapsed * 10));
+        const totalPts = shortcutPts + finishBonus;
+        score += totalPts;
         scoreEl.textContent = score;
         if (level === 1 && !level2Unlocked) {
           level2Unlocked = true;
           nextLevelBtn.style.display = "inline-block";
-          winnerText = `BLUE WINS! +${100 + bonus} pts — Level 2 Unlocked!`;
+          winnerText = `BLUE WINS! +${totalPts} pts (${shortCount}×100 + ${finishBonus} bonus) — Level 2 Unlocked!`;
         } else {
-          winnerText = `BLUE WINS! +${100 + bonus} pts`;
+          winnerText = `BLUE WINS! +${totalPts} pts (${shortCount}×100 + ${finishBonus} bonus)`;
         }
       } else {
         raceState = "lost";
@@ -441,8 +448,21 @@
     ctx.restore();
   }
 
-  function drawJunction(pos, label, mode, locked) {
+  function drawJunction(pos, label, mode, locked, approaching = false) {
     ctx.save();
+
+    // Approach marker: pulsing ring when train is nearing an unlocked junction
+    if (approaching && !locked) {
+      const pulse = 22 + Math.sin(performance.now() / 120) * 4;
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, pulse, 0, Math.PI * 2);
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([5, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
     ctx.beginPath();
     ctx.arc(pos.x, pos.y, 16, 0, Math.PI * 2);
     ctx.fillStyle = locked ? "#334155" : "#0ea5e9";
@@ -456,6 +476,13 @@
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(label, pos.x, pos.y);
+
+    // Lock icon when locked
+    if (locked) {
+      ctx.fillStyle = "#facc15";
+      ctx.font = "12px system-ui, sans-serif";
+      ctx.fillText("🔒", pos.x + 18, pos.y - 14);
+    }
 
     // Mode pill below junction
     ctx.fillStyle = mode === "short" ? "#22c55e" : "#f59e0b";
@@ -563,12 +590,25 @@
     // Draw shared finish stripe
     drawFinishStripe();
 
-    // Draw junctions
+    // Draw junctions with approach markers and lock icons
     const positions = getJunctionPositions();
-    drawJunction(positions[0], "J1", j1Mode, blueTrain.lockedJ1);
-    drawJunction(positions[1], "J2", j2Mode, blueTrain.lockedJ2);
+    const startLen = pathLength(seg.start);
+    const j1Len = pathLength(blueTrain.activeJ1 === "short" ? seg.j1Short : seg.j1Long);
+    const mid1Len = pathLength(seg.mid1);
+    const j2Trigger = startLen + j1Len + mid1Len;
+    const nose = blueTrain.dist + NOSE_OFFSET;
+
+    const appJ1 = !blueTrain.lockedJ1 && nose >= startLen - 90 && nose < startLen;
+    const appJ2 = !blueTrain.lockedJ2 && nose >= j2Trigger - 90 && nose < j2Trigger;
+
+    drawJunction(positions[0], "J1", j1Mode, blueTrain.lockedJ1, appJ1);
+    drawJunction(positions[1], "J2", j2Mode, blueTrain.lockedJ2, appJ2);
     if (level === 2) {
-      drawJunction(positions[2], "J3", j3Mode, blueTrain.lockedJ3);
+      const j2Len = pathLength(blueTrain.activeJ2 === "short" ? seg.j2Short : seg.j2Long);
+      const mid2Len = pathLength(seg.mid2);
+      const j3Trigger = j2Trigger + j2Len + mid2Len;
+      const appJ3 = !blueTrain.lockedJ3 && nose >= j3Trigger - 90 && nose < j3Trigger;
+      drawJunction(positions[2], "J3", j3Mode, blueTrain.lockedJ3, appJ3);
     }
 
     // Draw trains
