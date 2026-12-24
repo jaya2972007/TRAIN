@@ -9,6 +9,7 @@
   const j2Btn = document.getElementById("j2Btn");
   const j3Btn = document.getElementById("j3Btn");
   const j4Btn = document.getElementById("j4Btn");
+  const boostBtn = document.getElementById("boostBtn");
   const continueBtn = document.getElementById("continueBtn");
   const lvl1Btn = document.getElementById("lvl1Btn");
   const nextLevelBtn = document.getElementById("nextLevelBtn");
@@ -33,6 +34,8 @@
   let lastTime = 0;
   let raceState = "running"; // "running" | "decision_j1" | "decision_j2" | "won" | "lost" | "tie"
   let winnerText = "";
+  let boostUsed = false;
+  let boostTimer = 0;
 
   // Junction states for Blue track: "short" or "long"
   let j1Mode = "short";
@@ -278,6 +281,10 @@
     blueTrain.activeJ2 = j2Mode;
     blueTrain.activeJ3 = j3Mode;
     blueTrain.activeJ4 = j4Mode;
+    boostUsed = false;
+    boostTimer = 0;
+    boostBtn.disabled = false;
+    boostBtn.textContent = "Boost (3s)";
 
     redTrain.dist = 0;
     // Tune rival speed right between Blue's all-short and all-long routes
@@ -376,10 +383,19 @@
     }
   }
 
+  function activateBoost() {
+    if (raceState !== "running" || boostUsed) return;
+    boostUsed = true;
+    boostTimer = 3.0;
+    boostBtn.disabled = true;
+    boostBtn.textContent = "Boosting...";
+  }
+
   j1Btn.addEventListener("click", toggleJ1);
   j2Btn.addEventListener("click", toggleJ2);
   j3Btn.addEventListener("click", toggleJ3);
   j4Btn.addEventListener("click", toggleJ4);
+  boostBtn.addEventListener("click", activateBoost);
   continueBtn.addEventListener("click", continueRace);
   lvl1Btn.addEventListener("click", () => {
     level = 1;
@@ -412,6 +428,9 @@
       if (raceState === "decision_j1" || raceState === "decision_j2") {
         e.preventDefault();
         continueRace();
+      } else if (e.key === " " && raceState === "running") {
+        e.preventDefault();
+        activateBoost();
       }
     }
     if (e.key === "r" || e.key === "R") resetRace();
@@ -433,6 +452,8 @@
       toggleJ3();
     } else if (positions[3] && Math.hypot(mx - positions[3].x, my - positions[3].y) < 38) {
       toggleJ4();
+    } else if (raceState === "running") {
+      activateBoost();
     }
   });
 
@@ -464,7 +485,13 @@
     elapsed += dt;
     timerEl.textContent = `${elapsed.toFixed(1)}s`;
 
-    const nextBlueDist = blueTrain.dist + blueTrain.speed * dt;
+    if (boostTimer > 0) {
+      boostTimer = Math.max(0, boostTimer - dt);
+      boostBtn.textContent = boostTimer > 0 ? `Boost ${boostTimer.toFixed(1)}s` : "Boost Used";
+    }
+
+    const effectiveSpeed = boostTimer > 0 ? blueTrain.speed * 1.4 : blueTrain.speed;
+    const nextBlueDist = blueTrain.dist + effectiveSpeed * dt;
     const seg = getSegments();
     const startLen = pathLength(seg.start);
 
