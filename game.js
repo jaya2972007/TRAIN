@@ -36,6 +36,7 @@
   let winnerText = "";
   let boostUsed = false;
   let boostTimer = 0;
+  let wasBlockedThisRace = false;
 
   // Junction states for Blue track: "short" or "long"
   let j1Mode = "short";
@@ -283,6 +284,7 @@
     blueTrain.activeJ4 = j4Mode;
     boostUsed = false;
     boostTimer = 0;
+    wasBlockedThisRace = false;
     boostBtn.disabled = false;
     boostBtn.textContent = "Boost (3s)";
 
@@ -557,6 +559,8 @@
 
     if (!blueBlocked) {
       blueTrain.dist = nextBlueDist;
+    } else {
+      wasBlockedThisRace = true;
     }
     redTrain.dist += redTrain.speed * dt;
 
@@ -590,31 +594,33 @@
 
         const shortcutPts = shortCount * 100;
         const finishBonus = Math.max(10, Math.round(100 - elapsed * 10));
-        const totalPts = shortcutPts + finishBonus;
+        const cleanBonus = !wasBlockedThisRace ? 50 : 0;
+        const totalPts = shortcutPts + finishBonus + cleanBonus;
         score += totalPts;
         scoreEl.textContent = score;
+        const bonusLabel = cleanBonus > 0 ? `${shortCount}×100 + ${finishBonus} + ${cleanBonus} clean` : `${shortCount}×100 + ${finishBonus} bonus`;
         if (level === 1 && !level2Unlocked) {
           level2Unlocked = true;
           nextLevelBtn.style.display = "inline-block";
-          winnerText = `BLUE WINS! +${totalPts} pts (${shortCount}×100 + ${finishBonus} bonus) — Level 2 Unlocked!`;
+          winnerText = `BLUE WINS! +${totalPts} pts (${bonusLabel}) — Level 2 Unlocked!`;
         } else if (level === 2 && !level3Unlocked) {
           level3Unlocked = true;
           nextLevel3Btn.style.display = "inline-block";
-          winnerText = `BLUE WINS! +${totalPts} pts (${shortCount}×100 + ${finishBonus} bonus) — Level 3 Unlocked!`;
+          winnerText = `BLUE WINS! +${totalPts} pts (${bonusLabel}) — Level 3 Unlocked!`;
         } else if (level === 3 && !level4Unlocked) {
           level4Unlocked = true;
           nextLevel4Btn.style.display = "inline-block";
-          winnerText = `LEVEL 3 VICTORY! +${totalPts} pts (${shortCount}×100 + ${finishBonus} bonus) — Level 4 Unlocked!`;
+          winnerText = `LEVEL 3 VICTORY! +${totalPts} pts (${bonusLabel}) — Level 4 Unlocked!`;
         } else if (level === 4 && !level5Unlocked) {
           level5Unlocked = true;
           nextLevel5Btn.style.display = "inline-block";
-          winnerText = `LEVEL 4 VICTORY! +${totalPts} pts (${shortCount}×100 + ${finishBonus} bonus) — Level 5 Unlocked!`;
+          winnerText = `LEVEL 4 VICTORY! +${totalPts} pts (${bonusLabel}) — Level 5 Unlocked!`;
         } else if (level === 5) {
-          winnerText = `LEVEL 5 VICTORY! +${totalPts} pts (${shortCount}×100 + ${finishBonus} bonus)`;
+          winnerText = `LEVEL 5 VICTORY! +${totalPts} pts (${bonusLabel})`;
         } else if (level === 4) {
-          winnerText = `LEVEL 4 VICTORY! +${totalPts} pts (${shortCount}×100 + ${finishBonus} bonus)`;
+          winnerText = `LEVEL 4 VICTORY! +${totalPts} pts (${bonusLabel})`;
         } else {
-          winnerText = `BLUE WINS! +${totalPts} pts (${shortCount}×100 + ${finishBonus} bonus)`;
+          winnerText = `BLUE WINS! +${totalPts} pts (${bonusLabel})`;
         }
       } else {
         raceState = "lost";
@@ -984,6 +990,38 @@
 
     drawTrain(bluePose, "#0284c7", "#7dd3fc", "BLUE");
     drawTrain(redPose, "#dc2626", "#fca5a5", "RED");
+
+    // Telemetry: boost charge, finish distance, and projected lead
+    const blueTotal = pathLength(getActiveBluePath());
+    const redTotal = pathLength(redPath);
+    const blueRem = Math.max(0, blueTotal - (blueTrain.dist + NOSE_OFFSET));
+    const redRem = Math.max(0, redTotal - (redTrain.dist + NOSE_OFFSET));
+    const blueEta = blueRem / blueTrain.speed;
+    const redEta = redRem / redTrain.speed;
+    const projLead = redEta - blueEta;
+
+    const boostLabel = !boostUsed ? "READY (3.0s)" : boostTimer > 0 ? `ACTIVE (${boostTimer.toFixed(1)}s)` : "EMPTY";
+    const leadLabel = projLead >= 0 ? `+${projLead.toFixed(1)}s` : `${projLead.toFixed(1)}s`;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+    ctx.fillRect(14, 12, 430, 28);
+    ctx.strokeStyle = "#334155";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(14, 12, 430, 28);
+
+    ctx.font = "bold 12px system-ui, sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = !boostUsed ? "#38bdf8" : boostTimer > 0 ? "#facc15" : "#64748b";
+    ctx.fillText(`BOOST: ${boostLabel}`, 24, 26);
+
+    ctx.fillStyle = "#e2e8f0";
+    ctx.fillText(`DIST: ${Math.round(blueRem)}px`, 190, 26);
+
+    ctx.fillStyle = projLead >= 0 ? "#4ade80" : "#f87171";
+    ctx.fillText(`PROJ: ${leadLabel}`, 310, 26);
+    ctx.restore();
 
     // Decision freeze banner
     if (raceState === "decision_j1" || raceState === "decision_j2") {
