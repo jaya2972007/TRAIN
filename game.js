@@ -6,6 +6,7 @@
   const timerEl = document.getElementById("timerVal");
   const j1Btn = document.getElementById("j1Btn");
   const j2Btn = document.getElementById("j2Btn");
+  const continueBtn = document.getElementById("continueBtn");
   const restartBtn = document.getElementById("restartBtn");
 
   const W = canvas.width;
@@ -16,7 +17,7 @@
   let score = 0;
   let elapsed = 0;
   let lastTime = 0;
-  let raceState = "running"; // "running" | "won" | "lost"
+  let raceState = "running"; // "running" | "decision_j1" | "decision_j2" | "won" | "lost"
   let winnerText = "";
 
   // Junction states for Blue track: "short" or "long"
@@ -140,6 +141,7 @@
     // Slight random variation for rival speed each round
     redTrain.speed = 136 + Math.random() * 14;
 
+    continueBtn.style.display = "none";
     timerEl.textContent = "0.0s";
   }
 
@@ -149,7 +151,7 @@
   }
 
   function toggleJ1() {
-    if (raceState !== "running") return;
+    if (raceState === "won" || raceState === "lost") return;
     j1Mode = j1Mode === "short" ? "long" : "short";
     if (!blueTrain.lockedJ1) {
       blueTrain.activeJ1 = j1Mode;
@@ -158,7 +160,7 @@
   }
 
   function toggleJ2() {
-    if (raceState !== "running") return;
+    if (raceState === "won" || raceState === "lost") return;
     j2Mode = j2Mode === "short" ? "long" : "short";
     if (!blueTrain.lockedJ2) {
       blueTrain.activeJ2 = j2Mode;
@@ -166,13 +168,32 @@
     updateButtons();
   }
 
+  function continueRace() {
+    if (raceState === "decision_j1") {
+      blueTrain.lockedJ1 = true;
+      raceState = "running";
+      continueBtn.style.display = "none";
+    } else if (raceState === "decision_j2") {
+      blueTrain.lockedJ2 = true;
+      raceState = "running";
+      continueBtn.style.display = "none";
+    }
+  }
+
   j1Btn.addEventListener("click", toggleJ1);
   j2Btn.addEventListener("click", toggleJ2);
+  continueBtn.addEventListener("click", continueRace);
   restartBtn.addEventListener("click", resetRace);
 
   window.addEventListener("keydown", (e) => {
     if (e.key === "1") toggleJ1();
     if (e.key === "2") toggleJ2();
+    if (e.key === " " || e.key === "Enter") {
+      if (raceState === "decision_j1" || raceState === "decision_j2") {
+        e.preventDefault();
+        continueRace();
+      }
+    }
     if (e.key === "r" || e.key === "R") resetRace();
   });
 
@@ -207,21 +228,32 @@
     elapsed += dt;
     timerEl.textContent = `${elapsed.toFixed(1)}s`;
 
-    // Lock junctions once Blue train passes them
+    const nextBlueDist = blueTrain.dist + blueTrain.speed * dt;
     const startLen = pathLength(blueSegments.start);
-    if (!blueTrain.lockedJ1 && blueTrain.dist >= startLen) {
-      blueTrain.lockedJ1 = true;
+
+    // Freeze at Junction 1 decision
+    if (!blueTrain.lockedJ1 && nextBlueDist >= startLen) {
+      blueTrain.dist = startLen;
+      raceState = "decision_j1";
+      continueBtn.style.display = "inline-block";
+      return;
     }
 
     const j1Len = pathLength(
       blueTrain.activeJ1 === "short" ? blueSegments.j1Short : blueSegments.j1Long
     );
     const midLen = pathLength(blueSegments.mid);
-    if (!blueTrain.lockedJ2 && blueTrain.dist >= startLen + j1Len + midLen) {
-      blueTrain.lockedJ2 = true;
+    const j2TriggerDist = startLen + j1Len + midLen;
+
+    // Freeze at Junction 2 decision
+    if (!blueTrain.lockedJ2 && nextBlueDist >= j2TriggerDist) {
+      blueTrain.dist = j2TriggerDist;
+      raceState = "decision_j2";
+      continueBtn.style.display = "inline-block";
+      return;
     }
 
-    blueTrain.dist += blueTrain.speed * dt;
+    blueTrain.dist = nextBlueDist;
     redTrain.dist += redTrain.speed * dt;
 
     const bluePath = getActiveBluePath();
@@ -390,8 +422,31 @@
     drawTrain(bluePose, "#0284c7", "#7dd3fc", "BLUE");
     drawTrain(redPose, "#dc2626", "#fca5a5", "RED");
 
+    // Decision freeze banner
+    if (raceState === "decision_j1" || raceState === "decision_j2") {
+      const jLabel = raceState === "decision_j1" ? "JUNCTION 1" : "JUNCTION 2";
+      const jKey = raceState === "decision_j1" ? "1" : "2";
+      const currentMode = raceState === "decision_j1" ? j1Mode : j2Mode;
+      ctx.save();
+      ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+      ctx.fillRect(W / 2 - 230, H - 96, 460, 72);
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(W / 2 - 230, H - 96, 460, 72);
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "bold 16px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`${jLabel} DECISION — Route: ${currentMode.toUpperCase()}`, W / 2, H - 68);
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "13px system-ui, sans-serif";
+      ctx.fillText(`Press ${jKey} or click lever to switch, then click Continue (Space)`, W / 2, H - 42);
+      ctx.restore();
+    }
+
     // End-of-race overlay banner
-    if (raceState !== "running") {
+    if (raceState === "won" || raceState === "lost") {
       ctx.save();
       ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
       ctx.fillRect(W / 2 - 220, H / 2 - 48, 440, 96);
