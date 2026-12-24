@@ -605,6 +605,28 @@
     ctx.restore();
   }
 
+  function drawArrowOnPath(pts, color) {
+    if (pts.length < 2) return;
+    const midIdx = Math.floor(pts.length / 2);
+    const a = pts[midIdx - 1];
+    const b = pts[midIdx];
+    const mx = (a.x + b.x) / 2;
+    const my = (a.y + b.y) / 2;
+    const angle = Math.atan2(b.y - a.y, b.x - a.x);
+
+    ctx.save();
+    ctx.translate(mx, my);
+    ctx.rotate(angle);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(8, 0);
+    ctx.lineTo(-6, -6);
+    ctx.lineTo(-6, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
   function drawJunction(pos, label, mode, locked, approaching = false) {
     ctx.save();
 
@@ -745,6 +767,14 @@
     drawTrack(activeBlue, "#0284c7", 12, false, true);
     drawTrack(activeBlue, "#7dd3fc", 4, false, true);
 
+    // Preview both affected rails (J2 and J4) with arrows in Level 4
+    if (level === 4) {
+      const j2Pts = j2Mode === "short" ? seg.j2Short : seg.j2Long;
+      const j4Pts = j4Mode === "short" ? seg.j4Short : seg.j4Long;
+      drawArrowOnPath(j2Pts, "#facc15");
+      drawArrowOnPath(j4Pts, "#facc15");
+    }
+
     // Draw Red rival track
     drawTrack(redPath, "#b91c1c", 10, false);
     drawTrack(redPath, "#f87171", 4, false);
@@ -829,13 +859,17 @@
       });
     }
 
-    for (const cart of carts) {
+    carts.forEach((cart, idx) => {
+      const isDownstreamPlanned =
+        (idx === 0 && !blueTrain.lockedJ1 && j1Mode === "short") ||
+        (idx === 1 && !blueTrain.lockedJ3 && j3Mode === "short");
+
       ctx.save();
       ctx.translate(cart.x, cart.y);
       ctx.rotate(cart.angle);
       ctx.fillStyle = "#f59e0b";
-      ctx.strokeStyle = "#fef08a";
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = isDownstreamPlanned ? "#ef4444" : "#fef08a";
+      ctx.lineWidth = isDownstreamPlanned ? 3 : 2;
       ctx.beginPath();
       ctx.roundRect(-14, -10, 28, 20, 4);
       ctx.fill();
@@ -846,7 +880,16 @@
       ctx.textBaseline = "middle";
       ctx.fillText("CART", 0, 0);
       ctx.restore();
-    }
+
+      if (isDownstreamPlanned) {
+        ctx.save();
+        ctx.fillStyle = "#fca5a5";
+        ctx.font = "bold 10px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("DELAY RISK", cart.x, cart.y + 22);
+        ctx.restore();
+      }
+    });
 
     // Draw trains
     const bluePose = samplePath(getActiveBluePath(), blueTrain.dist);
