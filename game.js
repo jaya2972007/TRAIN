@@ -12,6 +12,7 @@
   const W = canvas.width;
   const H = canvas.height;
   const FINISH_X = 880;
+  const NOSE_OFFSET = 22;
 
   // Game state
   let score = 0;
@@ -138,8 +139,12 @@
     blueTrain.activeJ2 = j2Mode;
 
     redTrain.dist = 0;
-    // Slight random variation for rival speed each round
-    redTrain.speed = 136 + Math.random() * 14;
+    // Tune rival speed right between Blue's short+short and long+long routes
+    const baseLen = pathLength(blueSegments.start) + pathLength(blueSegments.mid) + pathLength(blueSegments.end);
+    const shortTotal = baseLen + pathLength(blueSegments.j1Short) + pathLength(blueSegments.j2Short);
+    const longTotal = baseLen + pathLength(blueSegments.j1Long) + pathLength(blueSegments.j2Long);
+    const avgBlueTime = ((shortTotal + longTotal) / 2) / blueTrain.speed;
+    redTrain.speed = pathLength(redPath) / avgBlueTime;
 
     continueBtn.style.display = "none";
     timerEl.textContent = "0.0s";
@@ -260,11 +265,23 @@
     const blueTotal = pathLength(bluePath);
     const redTotal = pathLength(redPath);
 
-    const blueFinished = blueTrain.dist >= blueTotal;
-    const redFinished = redTrain.dist >= redTotal;
+    const blueNose = blueTrain.dist + NOSE_OFFSET;
+    const redNose = redTrain.dist + NOSE_OFFSET;
 
-    if (blueFinished || redFinished) {
-      if (blueFinished && (!redFinished || blueTrain.dist / blueTotal >= redTrain.dist / redTotal)) {
+    const blueCrossed = blueNose >= blueTotal;
+    const redCrossed = redNose >= redTotal;
+
+    if (blueCrossed || redCrossed) {
+      const blueOver = blueNose - blueTotal;
+      const redOver = redNose - redTotal;
+
+      if (blueCrossed && redCrossed && Math.abs(blueOver - redOver) < 2) {
+        raceState = "tie";
+        winnerText = "TIE! Photo finish — Replaying...";
+        setTimeout(() => {
+          if (raceState === "tie") resetRace();
+        }, 1500);
+      } else if (blueCrossed && (!redCrossed || blueOver > redOver)) {
         raceState = "won";
         const bonus = Math.max(10, Math.round(100 - elapsed * 10));
         score += 100 + bonus;
@@ -277,8 +294,12 @@
     }
   }
 
-  function drawTrack(pts, color, width, dashed = false) {
+  function drawTrack(pts, color, width, dashed = false, glow = false) {
     ctx.save();
+    if (glow) {
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 14;
+    }
     ctx.beginPath();
     ctx.moveTo(pts[0].x, pts[0].y);
     for (let i = 1; i < pts.length; i++) {
@@ -400,10 +421,10 @@
     drawTrack(j1Inactive, "rgba(56, 189, 248, 0.25)", 6, true);
     drawTrack(j2Inactive, "rgba(56, 189, 248, 0.25)", 6, true);
 
-    // Draw active Blue track
+    // Draw active Blue track (highlighted with glow)
     const activeBlue = buildBluePath();
-    drawTrack(activeBlue, "#0284c7", 10, false);
-    drawTrack(activeBlue, "#38bdf8", 4, false);
+    drawTrack(activeBlue, "#0284c7", 12, false, true);
+    drawTrack(activeBlue, "#7dd3fc", 4, false, true);
 
     // Draw Red rival track
     drawTrack(redPath, "#b91c1c", 10, false);
@@ -446,7 +467,7 @@
     }
 
     // End-of-race overlay banner
-    if (raceState === "won" || raceState === "lost") {
+    if (raceState === "won" || raceState === "lost" || raceState === "tie") {
       ctx.save();
       ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
       ctx.fillRect(W / 2 - 220, H / 2 - 48, 440, 96);
