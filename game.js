@@ -325,13 +325,13 @@
   }
 
   function toggleJ2() {
-    if (raceState === "won" || raceState === "lost") return;
+    if (raceState === "won" || raceState === "lost" || raceState === "tie") return;
     j2Mode = j2Mode === "short" ? "long" : "short";
     if (!blueTrain.lockedJ2) {
       blueTrain.activeJ2 = j2Mode;
     }
     if (level === 4) {
-      j4Mode = j2Mode;
+      j4Mode = j2Mode === "short" ? "long" : "short";
       if (!blueTrain.lockedJ4) {
         blueTrain.activeJ4 = j4Mode;
       }
@@ -354,7 +354,7 @@
     if (!blueTrain.lockedJ4) {
       blueTrain.activeJ4 = j4Mode;
     }
-    j2Mode = j4Mode;
+    j2Mode = j4Mode === "short" ? "long" : "short";
     if (!blueTrain.lockedJ2) {
       blueTrain.activeJ2 = j2Mode;
     }
