@@ -12,6 +12,7 @@
   const lvl1Btn = document.getElementById("lvl1Btn");
   const nextLevelBtn = document.getElementById("nextLevelBtn");
   const nextLevel3Btn = document.getElementById("nextLevel3Btn");
+  const nextLevel4Btn = document.getElementById("nextLevel4Btn");
   const restartBtn = document.getElementById("restartBtn");
 
   const W = canvas.width;
@@ -23,6 +24,7 @@
   let level = 1;
   let level2Unlocked = false;
   let level3Unlocked = false;
+  let level4Unlocked = false;
   let score = 0;
   let elapsed = 0;
   let lastTime = 0;
@@ -170,9 +172,9 @@
     return pts;
   }
 
-  // Maintenance carts for Level 3 (placed on separate shortcuts, staggered cycles)
+  // Maintenance carts for Level 3+ (placed on separate shortcuts, staggered cycles)
   function getMaintenanceCarts() {
-    if (level !== 3) return [];
+    if (level < 3) return [];
     const seg = getSegments();
     // Staggered ping-pong cycles (0..1..0) on j1Short and j3Short; longer rails stay clear
     const t1 = Math.abs(((elapsed * 0.45) % 2) - 1);
@@ -208,7 +210,7 @@
     raceState = "running";
     winnerText = "";
 
-    blueTrain.speed = level === 1 ? 145 : level === 2 ? 175 : 205;
+    blueTrain.speed = level === 1 ? 145 : level === 2 ? 175 : level === 3 ? 205 : 225;
     blueTrain.dist = 0;
     blueTrain.lockedJ1 = false;
     blueTrain.lockedJ2 = false;
@@ -229,7 +231,7 @@
       longTotal += pathLength(seg.mid2) + pathLength(seg.j3Long);
     }
     const avgBlueTime = ((shortTotal + longTotal) / 2) / blueTrain.speed;
-    const levelFactor = level === 1 ? 1.0 : level === 2 ? 0.96 : 0.92;
+    const levelFactor = level === 1 ? 1.0 : level === 2 ? 0.96 : level === 3 ? 0.92 : 0.90;
     redTrain.speed = pathLength(redPath) / (avgBlueTime * levelFactor);
 
     levelEl.textContent = level;
@@ -238,6 +240,7 @@
     lvl1Btn.style.display = level >= 2 ? "inline-block" : "none";
     nextLevelBtn.style.display = level !== 2 && level2Unlocked ? "inline-block" : "none";
     nextLevel3Btn.style.display = level !== 3 && level3Unlocked ? "inline-block" : "none";
+    nextLevel4Btn.style.display = level !== 4 && level4Unlocked ? "inline-block" : "none";
     timerEl.textContent = "0.0s";
   }
 
@@ -300,6 +303,10 @@
   });
   nextLevel3Btn.addEventListener("click", () => {
     level = 3;
+    resetRace();
+  });
+  nextLevel4Btn.addEventListener("click", () => {
+    level = 4;
     resetRace();
   });
   restartBtn.addEventListener("click", resetRace);
@@ -400,9 +407,9 @@
       }
     }
 
-    // Check maintenance cart sprite overlap in Level 3: stop Blue engine until cart clears, keep Red moving
+    // Check maintenance cart sprite overlap in Level 3+: stop Blue engine until cart clears, keep Red moving
     let blueBlocked = false;
-    if (level === 3) {
+    if (level >= 3) {
       const nextBluePose = samplePath(getActiveBluePath(), nextBlueDist);
       const carts = getMaintenanceCarts();
       for (const cart of carts) {
@@ -458,8 +465,12 @@
           level3Unlocked = true;
           nextLevel3Btn.style.display = "inline-block";
           winnerText = `BLUE WINS! +${totalPts} pts (${shortCount}×100 + ${finishBonus} bonus) — Level 3 Unlocked!`;
-        } else if (level === 3) {
-          winnerText = `LEVEL 3 VICTORY! +${totalPts} pts (${shortCount}×100 + ${finishBonus} bonus)`;
+        } else if (level === 3 && !level4Unlocked) {
+          level4Unlocked = true;
+          nextLevel4Btn.style.display = "inline-block";
+          winnerText = `LEVEL 3 VICTORY! +${totalPts} pts (${shortCount}×100 + ${finishBonus} bonus) — Level 4 Unlocked!`;
+        } else if (level === 4) {
+          winnerText = `LEVEL 4 VICTORY! +${totalPts} pts (${shortCount}×100 + ${finishBonus} bonus)`;
         } else {
           winnerText = `BLUE WINS! +${totalPts} pts (${shortCount}×100 + ${finishBonus} bonus)`;
         }
@@ -655,8 +666,40 @@
       drawJunction(positions[2], "J3", j3Mode, blueTrain.lockedJ3, appJ3);
     }
 
-    // Draw maintenance carts (Level 3)
-    for (const cart of getMaintenanceCarts()) {
+    // Draw maintenance carts, flashing amber lamps, and clearance time (Level 3+)
+    const carts = getMaintenanceCarts();
+    if (level >= 3 && carts.length === 2) {
+      const flashOn = Math.floor(performance.now() / 200) % 2 === 0;
+      const positions = getJunctionPositions();
+      const cartShortcuts = [
+        { pos: positions[0], offset: 0 },
+        { pos: positions[2], offset: 1 }
+      ];
+
+      cartShortcuts.forEach((item, idx) => {
+        const phase = ((elapsed * 0.45) + item.offset) % 2;
+        const clearIn = phase < 1 ? (1 - phase) / 0.45 : (2 - phase) / 0.45;
+
+        // Flashing amber lamp before crossing
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(item.pos.x - 22, item.pos.y - 18, 5, 0, Math.PI * 2);
+        ctx.fillStyle = flashOn ? "#f59e0b" : "#78350f";
+        ctx.fill();
+        ctx.strokeStyle = "#fef08a";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Clearance time label
+        ctx.fillStyle = "#fde047";
+        ctx.font = "bold 10px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(`CLR ${clearIn.toFixed(1)}s`, item.pos.x - 22, item.pos.y - 28);
+        ctx.restore();
+      });
+    }
+
+    for (const cart of carts) {
       ctx.save();
       ctx.translate(cart.x, cart.y);
       ctx.rotate(cart.angle);
