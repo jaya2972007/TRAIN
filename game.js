@@ -11,6 +11,7 @@
   const continueBtn = document.getElementById("continueBtn");
   const lvl1Btn = document.getElementById("lvl1Btn");
   const nextLevelBtn = document.getElementById("nextLevelBtn");
+  const nextLevel3Btn = document.getElementById("nextLevel3Btn");
   const restartBtn = document.getElementById("restartBtn");
 
   const W = canvas.width;
@@ -21,6 +22,7 @@
   // Game state
   let level = 1;
   let level2Unlocked = false;
+  let level3Unlocked = false;
   let score = 0;
   let elapsed = 0;
   let lastTime = 0;
@@ -190,7 +192,7 @@
     raceState = "running";
     winnerText = "";
 
-    blueTrain.speed = level === 1 ? 145 : 175;
+    blueTrain.speed = level === 1 ? 145 : level === 2 ? 175 : 205;
     blueTrain.dist = 0;
     blueTrain.lockedJ1 = false;
     blueTrain.lockedJ2 = false;
@@ -205,20 +207,21 @@
     let baseLen = pathLength(seg.start) + pathLength(seg.mid1) + pathLength(seg.end);
     let shortTotal = baseLen + pathLength(seg.j1Short) + pathLength(seg.j2Short);
     let longTotal = baseLen + pathLength(seg.j1Long) + pathLength(seg.j2Long);
-    if (level === 2) {
+    if (level >= 2) {
       baseLen += pathLength(seg.mid2);
       shortTotal += pathLength(seg.mid2) + pathLength(seg.j3Short);
       longTotal += pathLength(seg.mid2) + pathLength(seg.j3Long);
     }
     const avgBlueTime = ((shortTotal + longTotal) / 2) / blueTrain.speed;
-    const levelFactor = level === 1 ? 1.0 : 0.96;
+    const levelFactor = level === 1 ? 1.0 : level === 2 ? 0.96 : 0.92;
     redTrain.speed = pathLength(redPath) / (avgBlueTime * levelFactor);
 
     levelEl.textContent = level;
-    j3Btn.style.display = level === 2 ? "inline-block" : "none";
+    j3Btn.style.display = level >= 2 ? "inline-block" : "none";
     continueBtn.style.display = "none";
-    lvl1Btn.style.display = level === 2 ? "inline-block" : "none";
-    nextLevelBtn.style.display = level === 1 && level2Unlocked ? "inline-block" : "none";
+    lvl1Btn.style.display = level >= 2 ? "inline-block" : "none";
+    nextLevelBtn.style.display = level !== 2 && level2Unlocked ? "inline-block" : "none";
+    nextLevel3Btn.style.display = level !== 3 && level3Unlocked ? "inline-block" : "none";
     timerEl.textContent = "0.0s";
   }
 
@@ -247,7 +250,7 @@
   }
 
   function toggleJ3() {
-    if (level !== 2 || raceState === "won" || raceState === "lost" || raceState === "tie") return;
+    if (level < 2 || raceState === "won" || raceState === "lost" || raceState === "tie") return;
     j3Mode = j3Mode === "short" ? "long" : "short";
     if (!blueTrain.lockedJ3) {
       blueTrain.activeJ3 = j3Mode;
@@ -277,6 +280,10 @@
   });
   nextLevelBtn.addEventListener("click", () => {
     level = 2;
+    resetRace();
+  });
+  nextLevel3Btn.addEventListener("click", () => {
+    level = 3;
     resetRace();
   });
   restartBtn.addEventListener("click", resetRace);
@@ -319,7 +326,7 @@
     pts.push(...j1Pts.slice(1));
     pts.push(...seg.mid1.slice(1));
     pts.push(...j2Pts.slice(1));
-    if (level === 2) {
+    if (level >= 2) {
       const j3Pts = blueTrain.activeJ3 === "short" ? seg.j3Short : seg.j3Long;
       pts.push(...seg.mid2.slice(1));
       pts.push(...j3Pts.slice(1));
@@ -405,7 +412,7 @@
         let shortCount = 0;
         if (blueTrain.activeJ1 === "short") shortCount++;
         if (blueTrain.activeJ2 === "short") shortCount++;
-        if (level === 2 && blueTrain.activeJ3 === "short") shortCount++;
+        if (level >= 2 && blueTrain.activeJ3 === "short") shortCount++;
 
         const shortcutPts = shortCount * 100;
         const finishBonus = Math.max(10, Math.round(100 - elapsed * 10));
@@ -416,6 +423,12 @@
           level2Unlocked = true;
           nextLevelBtn.style.display = "inline-block";
           winnerText = `BLUE WINS! +${totalPts} pts (${shortCount}×100 + ${finishBonus} bonus) — Level 2 Unlocked!`;
+        } else if (level === 2 && !level3Unlocked) {
+          level3Unlocked = true;
+          nextLevel3Btn.style.display = "inline-block";
+          winnerText = `BLUE WINS! +${totalPts} pts (${shortCount}×100 + ${finishBonus} bonus) — Level 3 Unlocked!`;
+        } else if (level === 3) {
+          winnerText = `LEVEL 3 VICTORY! +${totalPts} pts (${shortCount}×100 + ${finishBonus} bonus)`;
         } else {
           winnerText = `BLUE WINS! +${totalPts} pts (${shortCount}×100 + ${finishBonus} bonus)`;
         }
@@ -573,7 +586,7 @@
     const j2Inactive = j2Mode === "short" ? seg.j2Long : seg.j2Short;
     drawTrack(j1Inactive, "rgba(56, 189, 248, 0.25)", 6, true);
     drawTrack(j2Inactive, "rgba(56, 189, 248, 0.25)", 6, true);
-    if (level === 2) {
+    if (level >= 2) {
       const j3Inactive = j3Mode === "short" ? seg.j3Long : seg.j3Short;
       drawTrack(j3Inactive, "rgba(56, 189, 248, 0.25)", 6, true);
     }
@@ -603,7 +616,7 @@
 
     drawJunction(positions[0], "J1", j1Mode, blueTrain.lockedJ1, appJ1);
     drawJunction(positions[1], "J2", j2Mode, blueTrain.lockedJ2, appJ2);
-    if (level === 2) {
+    if (level >= 2) {
       const j2Len = pathLength(blueTrain.activeJ2 === "short" ? seg.j2Short : seg.j2Long);
       const mid2Len = pathLength(seg.mid2);
       const j3Trigger = j2Trigger + j2Len + mid2Len;
