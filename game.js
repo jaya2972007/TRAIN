@@ -1,0 +1,427 @@
+(() => {
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+
+  const scoreEl = document.getElementById("scoreVal");
+  const timerEl = document.getElementById("timerVal");
+  const j1Btn = document.getElementById("j1Btn");
+  const j2Btn = document.getElementById("j2Btn");
+  const restartBtn = document.getElementById("restartBtn");
+
+  const W = canvas.width;
+  const H = canvas.height;
+  const FINISH_X = 880;
+
+  // Game state
+  let score = 0;
+  let elapsed = 0;
+  let lastTime = 0;
+  let raceState = "running"; // "running" | "won" | "lost"
+  let winnerText = "";
+
+  // Junction states for Blue track: "short" or "long"
+  let j1Mode = "short";
+  let j2Mode = "long";
+
+  // Track geometry helpers
+  // Blue track:
+  // Start (60, 175) -> J1 (210, 175)
+  //   J1 short: (210, 175) -> (320, 175) -> (430, 175)
+  //   J1 long:  (210, 175) -> (260, 90) -> (380, 90) -> (430, 175)
+  // Middle: (430, 175) -> J2 (500, 175)
+  //   J2 short: (500, 175) -> (610, 175) -> (720, 175)
+  //   J2 long:  (500, 175) -> (550, 90) -> (670, 90) -> (720, 175)
+  // End: (720, 175) -> (880, 235) [converges to shared finish stripe]
+
+  const blueSegments = {
+    start: [{ x: 60, y: 175 }, { x: 210, y: 175 }],
+    j1Short: [{ x: 210, y: 175 }, { x: 430, y: 175 }],
+    j1Long: [
+      { x: 210, y: 175 },
+      { x: 260, y: 85 },
+      { x: 380, y: 85 },
+      { x: 430, y: 175 }
+    ],
+    mid: [{ x: 430, y: 175 }, { x: 500, y: 175 }],
+    j2Short: [{ x: 500, y: 175 }, { x: 720, y: 175 }],
+    j2Long: [
+      { x: 500, y: 175 },
+      { x: 550, y: 85 },
+      { x: 670, y: 85 },
+      { x: 720, y: 175 }
+    ],
+    end: [{ x: 720, y: 175 }, { x: 880, y: 235 }]
+  };
+
+  // Red rival track:
+  // Start (60, 340) -> (260, 340) -> (450, 390) -> (680, 340) -> (880, 265) [shared finish stripe]
+  const redPath = [
+    { x: 60, y: 340 },
+    { x: 260, y: 340 },
+    { x: 450, y: 390 },
+    { x: 680, y: 340 },
+    { x: 880, y: 265 }
+  ];
+
+  // Junction hitboxes for canvas clicks
+  const j1Pos = { x: 210, y: 175 };
+  const j2Pos = { x: 500, y: 175 };
+
+  function dist(a, b) {
+    return Math.hypot(b.x - a.x, b.y - a.y);
+  }
+
+  function pathLength(pts) {
+    let len = 0;
+    for (let i = 0; i < pts.length - 1; i++) {
+      len += dist(pts[i], pts[i + 1]);
+    }
+    return len;
+  }
+
+  function samplePath(pts, d) {
+    let remaining = d;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      const segLen = dist(a, b);
+      if (remaining <= segLen || i === pts.length - 2) {
+        const t = segLen === 0 ? 0 : Math.min(1, Math.max(0, remaining / segLen));
+        return {
+          x: a.x + (b.x - a.x) * t,
+          y: a.y + (b.y - a.y) * t,
+          angle: Math.atan2(b.y - a.y, b.x - a.x)
+        };
+      }
+      remaining -= segLen;
+    }
+    const last = pts[pts.length - 1];
+    return { x: last.x, y: last.y, angle: 0 };
+  }
+
+  function buildBluePath() {
+    const pts = [...blueSegments.start];
+    const j1Pts = j1Mode === "short" ? blueSegments.j1Short : blueSegments.j1Long;
+    const j2Pts = j2Mode === "short" ? blueSegments.j2Short : blueSegments.j2Long;
+    pts.push(...j1Pts.slice(1));
+    pts.push(...blueSegments.mid.slice(1));
+    pts.push(...j2Pts.slice(1));
+    pts.push(...blueSegments.end.slice(1));
+    return pts;
+  }
+
+  // Train state
+  const blueTrain = {
+    dist: 0,
+    speed: 145, // px/sec
+    lockedJ1: false,
+    lockedJ2: false,
+    activeJ1: "short",
+    activeJ2: "long"
+  };
+
+  const redTrain = {
+    dist: 0,
+    speed: 142
+  };
+
+  function resetRace() {
+    elapsed = 0;
+    raceState = "running";
+    winnerText = "";
+
+    blueTrain.dist = 0;
+    blueTrain.lockedJ1 = false;
+    blueTrain.lockedJ2 = false;
+    blueTrain.activeJ1 = j1Mode;
+    blueTrain.activeJ2 = j2Mode;
+
+    redTrain.dist = 0;
+    // Slight random variation for rival speed each round
+    redTrain.speed = 136 + Math.random() * 14;
+
+    timerEl.textContent = "0.0s";
+  }
+
+  function updateButtons() {
+    j1Btn.textContent = `J1: ${j1Mode.toUpperCase()}`;
+    j2Btn.textContent = `J2: ${j2Mode.toUpperCase()}`;
+  }
+
+  function toggleJ1() {
+    if (raceState !== "running") return;
+    j1Mode = j1Mode === "short" ? "long" : "short";
+    if (!blueTrain.lockedJ1) {
+      blueTrain.activeJ1 = j1Mode;
+    }
+    updateButtons();
+  }
+
+  function toggleJ2() {
+    if (raceState !== "running") return;
+    j2Mode = j2Mode === "short" ? "long" : "short";
+    if (!blueTrain.lockedJ2) {
+      blueTrain.activeJ2 = j2Mode;
+    }
+    updateButtons();
+  }
+
+  j1Btn.addEventListener("click", toggleJ1);
+  j2Btn.addEventListener("click", toggleJ2);
+  restartBtn.addEventListener("click", resetRace);
+
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "1") toggleJ1();
+    if (e.key === "2") toggleJ2();
+    if (e.key === "r" || e.key === "R") resetRace();
+  });
+
+  canvas.addEventListener("click", (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = W / rect.width;
+    const scaleY = H / rect.height;
+    const mx = (e.clientX - rect.left) * scaleX;
+    const my = (e.clientY - rect.top) * scaleY;
+
+    if (Math.hypot(mx - j1Pos.x, my - j1Pos.y) < 38) {
+      toggleJ1();
+    } else if (Math.hypot(mx - j2Pos.x, my - j2Pos.y) < 38) {
+      toggleJ2();
+    }
+  });
+
+  function getActiveBluePath() {
+    const pts = [...blueSegments.start];
+    const j1Pts = blueTrain.activeJ1 === "short" ? blueSegments.j1Short : blueSegments.j1Long;
+    const j2Pts = blueTrain.activeJ2 === "short" ? blueSegments.j2Short : blueSegments.j2Long;
+    pts.push(...j1Pts.slice(1));
+    pts.push(...blueSegments.mid.slice(1));
+    pts.push(...j2Pts.slice(1));
+    pts.push(...blueSegments.end.slice(1));
+    return pts;
+  }
+
+  function update(dt) {
+    if (raceState !== "running") return;
+
+    elapsed += dt;
+    timerEl.textContent = `${elapsed.toFixed(1)}s`;
+
+    // Lock junctions once Blue train passes them
+    const startLen = pathLength(blueSegments.start);
+    if (!blueTrain.lockedJ1 && blueTrain.dist >= startLen) {
+      blueTrain.lockedJ1 = true;
+    }
+
+    const j1Len = pathLength(
+      blueTrain.activeJ1 === "short" ? blueSegments.j1Short : blueSegments.j1Long
+    );
+    const midLen = pathLength(blueSegments.mid);
+    if (!blueTrain.lockedJ2 && blueTrain.dist >= startLen + j1Len + midLen) {
+      blueTrain.lockedJ2 = true;
+    }
+
+    blueTrain.dist += blueTrain.speed * dt;
+    redTrain.dist += redTrain.speed * dt;
+
+    const bluePath = getActiveBluePath();
+    const blueTotal = pathLength(bluePath);
+    const redTotal = pathLength(redPath);
+
+    const blueFinished = blueTrain.dist >= blueTotal;
+    const redFinished = redTrain.dist >= redTotal;
+
+    if (blueFinished || redFinished) {
+      if (blueFinished && (!redFinished || blueTrain.dist / blueTotal >= redTrain.dist / redTotal)) {
+        raceState = "won";
+        const bonus = Math.max(10, Math.round(100 - elapsed * 10));
+        score += 100 + bonus;
+        scoreEl.textContent = score;
+        winnerText = `BLUE WINS! +${100 + bonus} pts`;
+      } else {
+        raceState = "lost";
+        winnerText = "RED WINS! Try switching to SHORT.";
+      }
+    }
+  }
+
+  function drawTrack(pts, color, width, dashed = false) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) {
+      ctx.lineTo(pts[i].x, pts[i].y);
+    }
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    if (dashed) {
+      ctx.setLineDash([8, 8]);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawJunction(pos, label, mode, locked) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, 16, 0, Math.PI * 2);
+    ctx.fillStyle = locked ? "#334155" : "#0ea5e9";
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#f8fafc";
+    ctx.stroke();
+
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "bold 11px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, pos.x, pos.y);
+
+    // Mode pill below junction
+    ctx.fillStyle = mode === "short" ? "#22c55e" : "#f59e0b";
+    ctx.font = "bold 11px system-ui, sans-serif";
+    ctx.fillText(mode.toUpperCase(), pos.x, pos.y + 28);
+    ctx.restore();
+  }
+
+  function drawFinishStripe() {
+    const topY = 205;
+    const bottomY = 295;
+    const stripeW = 14;
+    const sq = 10;
+
+    ctx.save();
+    for (let y = topY; y < bottomY; y += sq) {
+      for (let x = 0; x < 2; x++) {
+        const isWhite = (Math.floor((y - topY) / sq) + x) % 2 === 0;
+        ctx.fillStyle = isWhite ? "#f8fafc" : "#0f172a";
+        ctx.fillRect(FINISH_X - stripeW / 2 + x * (stripeW / 2), y, stripeW / 2, sq);
+      }
+    }
+    ctx.strokeStyle = "#facc15";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(FINISH_X - stripeW / 2, topY, stripeW, bottomY - topY);
+
+    ctx.fillStyle = "#facc15";
+    ctx.font = "bold 12px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("FINISH", FINISH_X, topY - 12);
+    ctx.restore();
+  }
+
+  function drawTrain(pose, bodyColor, trimColor, label) {
+    ctx.save();
+    ctx.translate(pose.x, pose.y);
+    ctx.rotate(pose.angle);
+
+    // Shadow
+    ctx.fillStyle = "rgba(0,0,0,0.4)";
+    ctx.fillRect(-20, -10, 42, 24);
+
+    // Main body
+    ctx.fillStyle = bodyColor;
+    ctx.strokeStyle = trimColor;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-22, -13, 44, 26, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // Nose / cab window
+    ctx.fillStyle = "#e2e8f0";
+    ctx.fillRect(8, -8, 9, 16);
+
+    // Label
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 10px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, -6, 0);
+
+    ctx.restore();
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+
+    // Subtle background grid
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.06)";
+    ctx.lineWidth = 1;
+    for (let x = 0; x < W; x += 40) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, H);
+      ctx.stroke();
+    }
+    for (let y = 0; y < H; y += 40) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(W, y);
+      ctx.stroke();
+    }
+
+    // Draw inactive Blue branches first (dimmed & dashed)
+    const j1Inactive = j1Mode === "short" ? blueSegments.j1Long : blueSegments.j1Short;
+    const j2Inactive = j2Mode === "short" ? blueSegments.j2Long : blueSegments.j2Short;
+    drawTrack(j1Inactive, "rgba(56, 189, 248, 0.25)", 6, true);
+    drawTrack(j2Inactive, "rgba(56, 189, 248, 0.25)", 6, true);
+
+    // Draw active Blue track
+    const activeBlue = buildBluePath();
+    drawTrack(activeBlue, "#0284c7", 10, false);
+    drawTrack(activeBlue, "#38bdf8", 4, false);
+
+    // Draw Red rival track
+    drawTrack(redPath, "#b91c1c", 10, false);
+    drawTrack(redPath, "#f87171", 4, false);
+
+    // Draw shared finish stripe
+    drawFinishStripe();
+
+    // Draw junctions
+    drawJunction(j1Pos, "J1", j1Mode, blueTrain.lockedJ1);
+    drawJunction(j2Pos, "J2", j2Mode, blueTrain.lockedJ2);
+
+    // Draw trains
+    const bluePose = samplePath(getActiveBluePath(), blueTrain.dist);
+    const redPose = samplePath(redPath, redTrain.dist);
+    drawTrain(bluePose, "#0284c7", "#7dd3fc", "BLUE");
+    drawTrain(redPose, "#dc2626", "#fca5a5", "RED");
+
+    // End-of-race overlay banner
+    if (raceState !== "running") {
+      ctx.save();
+      ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+      ctx.fillRect(W / 2 - 220, H / 2 - 48, 440, 96);
+      ctx.strokeStyle = raceState === "won" ? "#38bdf8" : "#f87171";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(W / 2 - 220, H / 2 - 48, 440, 96);
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "bold 24px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(winnerText, W / 2, H / 2 - 6);
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "14px system-ui, sans-serif";
+      ctx.fillText("Press R or click Restart to race again", W / 2, H / 2 + 24);
+      ctx.restore();
+    }
+  }
+
+  function loop(timestamp) {
+    if (!lastTime) lastTime = timestamp;
+    const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+    lastTime = timestamp;
+
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  updateButtons();
+  resetRace();
+  requestAnimationFrame(loop);
+})();

@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Train Switch Race</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background: #0f172a;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      overflow: hidden;
+      user-select: none;
+    }
+    .hud {
+      width: 960px;
+      max-width: 96vw;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-bottom: none;
+      border-radius: 12px 12px 0 0;
+    }
+    .title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: #38bdf8;
+    }
+    .stats {
+      display: flex;
+      gap: 24px;
+      font-size: 1rem;
+      font-weight: 600;
+    }
+    .stat-label {
+      color: #94a3b8;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      margin-right: 6px;
+    }
+    .controls {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    button {
+      background: #334155;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+    button:hover {
+      background: #475569;
+    }
+    button:active {
+      transform: scale(0.97);
+    }
+    button.primary {
+      background: #0284c7;
+      border-color: #38bdf8;
+    }
+    button.primary:hover {
+      background: #0369a1;
+    }
+    canvas {
+      display: block;
+      width: 960px;
+      max-width: 96vw;
+      height: auto;
+      background: #0b1120;
+      border: 1px solid #334155;
+      border-radius: 0 0 12px 12px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+      cursor: pointer;
+    }
+    .hint {
+      margin-top: 10px;
+      font-size: 0.85rem;
+      color: #94a3b8;
+    }
+    kbd {
+      background: #1e293b;
+      border: 1px solid #475569;
+      border-radius: 4px;
+      padding: 1px 6px;
+      font-size: 0.8rem;
+      color: #e2e8f0;
+    }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <div class="title">TRAIN SWITCH RACE</div>
+    <div class="stats">
+      <div><span class="stat-label">Score</span><span id="scoreVal">0</span></div>
+      <div><span class="stat-label">Time</span><span id="timerVal">0.0s</span></div>
+    </div>
+    <div class="controls">
+      <button id="j1Btn" title="Toggle Junction 1 (Key 1)">J1: SHORT</button>
+      <button id="j2Btn" title="Toggle Junction 2 (Key 2)">J2: LONG</button>
+      <button id="restartBtn" class="primary" title="Restart Race (Key R)">Restart</button>
+    </div>
+  </div>
+  <canvas id="gameCanvas" width="960" height="500"></canvas>
+  <div class="hint">
+    Click junctions on the track or press <kbd>1</kbd> / <kbd>2</kbd> to switch Blue's routes. Press <kbd>R</kbd> to restart.
+  </div>
+  <script src="game.js"></script>
+</body>
+</html>
