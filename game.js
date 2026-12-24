@@ -232,6 +232,13 @@
     return pts;
   }
 
+  // Level 1 railway signals: cycle between GREEN and RED
+  function getLevel1SignalState(index) {
+    // Staggered 4.0s cycle: 2.5s GREEN, 1.5s RED
+    const phase = (elapsed + index * 2.0) % 4.0;
+    return phase < 2.5 ? "green" : "red";
+  }
+
   // Maintenance carts for Level 3+ (placed on separate shortcuts, staggered cycles)
   function getMaintenanceCarts() {
     if (level < 3) return [];
@@ -557,9 +564,24 @@
       }
     }
 
-    if (!blueBlocked) {
+    // Check Level 1 red/green signals: stop Blue train at red signal, resume on green
+    let blueBlockedBySignal = false;
+    if (level === 1) {
+      const nose = nextBlueDist + NOSE_OFFSET;
+      const j1Len = pathLength(blueTrain.activeJ1 === "short" ? seg.j1Short : seg.j1Long);
+      const mid1Len = pathLength(seg.mid1);
+      const j2TriggerDist = startLen + j1Len + mid1Len;
+
+      if (nose >= startLen - 36 && nose < startLen - 4 && getLevel1SignalState(0) === "red") {
+        blueBlockedBySignal = true;
+      } else if (nose >= j2TriggerDist - 36 && nose < j2TriggerDist - 4 && getLevel1SignalState(1) === "red") {
+        blueBlockedBySignal = true;
+      }
+    }
+
+    if (!blueBlocked && !blueBlockedBySignal) {
       blueTrain.dist = nextBlueDist;
-    } else {
+    } else if (blueBlocked) {
       wasBlockedThisRace = true;
     }
     redTrain.dist += redTrain.speed * dt;
@@ -892,11 +914,11 @@
     drawJunction(positions[0], "J1", j1Mode, blueTrain.lockedJ1, appJ1);
     drawJunction(positions[1], "J2", j2Mode, blueTrain.lockedJ2, appJ2);
 
-    // Railway signals for Level 1
+    // Railway signals for Level 1 (red/green controlling train movement)
     if (level === 1) {
       [
-        { pos: positions[0], waiting: raceState === "decision_j1", locked: blueTrain.lockedJ1 },
-        { pos: positions[1], waiting: raceState === "decision_j2", locked: blueTrain.lockedJ2 }
+        { pos: positions[0], state: getLevel1SignalState(0) },
+        { pos: positions[1], state: getLevel1SignalState(1) }
       ].forEach((sig) => {
         ctx.save();
         ctx.fillStyle = "#475569";
@@ -905,7 +927,7 @@
         ctx.fillRect(sig.pos.x - 28, sig.pos.y - 48, 12, 14);
         ctx.beginPath();
         ctx.arc(sig.pos.x - 22, sig.pos.y - 41, 4, 0, Math.PI * 2);
-        ctx.fillStyle = sig.waiting ? "#f59e0b" : sig.locked ? "#ef4444" : "#22c55e";
+        ctx.fillStyle = sig.state === "red" ? "#ef4444" : "#22c55e";
         ctx.fill();
         ctx.restore();
       });
