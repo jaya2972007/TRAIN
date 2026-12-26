@@ -16,6 +16,7 @@
   const nextLevel3Btn = document.getElementById("nextLevel3Btn");
   const nextLevel4Btn = document.getElementById("nextLevel4Btn");
   const nextLevel5Btn = document.getElementById("nextLevel5Btn");
+  const nextLevel6Btn = document.getElementById("nextLevel6Btn");
   const restartBtn = document.getElementById("restartBtn");
 
   const W = canvas.width;
@@ -29,6 +30,7 @@
   let level3Unlocked = false;
   let level4Unlocked = false;
   let level5Unlocked = false;
+  let level6Unlocked = false;
   let score = 0;
   let elapsed = 0;
   let lastTime = 0;
@@ -140,8 +142,50 @@
     end: [{ x: 760, y: 175 }, { x: 880, y: 235 }]
   };
 
+  // Level 6: Curved railway tracks with multiple route options (4 turnouts)
+  const blueSegmentsL6 = {
+    start: [{ x: 60, y: 200 }, { x: 100, y: 185 }, { x: 140, y: 175 }],
+    j1Short: [{ x: 140, y: 175 }, { x: 200, y: 155 }, { x: 260, y: 165 }],
+    j1Long: [
+      { x: 140, y: 175 },
+      { x: 165, y: 105 },
+      { x: 210, y: 80 },
+      { x: 245, y: 110 },
+      { x: 260, y: 165 }
+    ],
+    mid1: [{ x: 260, y: 165 }, { x: 300, y: 175 }],
+    j2Short: [{ x: 300, y: 175 }, { x: 365, y: 195 }, { x: 430, y: 185 }],
+    j2Long: [
+      { x: 300, y: 175 },
+      { x: 330, y: 105 },
+      { x: 380, y: 90 },
+      { x: 415, y: 120 },
+      { x: 430, y: 185 }
+    ],
+    mid2: [{ x: 430, y: 185 }, { x: 470, y: 180 }],
+    j3Short: [{ x: 470, y: 180 }, { x: 535, y: 160 }, { x: 600, y: 170 }],
+    j3Long: [
+      { x: 470, y: 180 },
+      { x: 500, y: 100 },
+      { x: 555, y: 85 },
+      { x: 590, y: 115 },
+      { x: 600, y: 170 }
+    ],
+    mid3: [{ x: 600, y: 170 }, { x: 640, y: 175 }],
+    j4Short: [{ x: 640, y: 175 }, { x: 705, y: 195 }, { x: 770, y: 190 }],
+    j4Long: [
+      { x: 640, y: 175 },
+      { x: 670, y: 105 },
+      { x: 725, y: 95 },
+      { x: 755, y: 125 },
+      { x: 770, y: 190 }
+    ],
+    end: [{ x: 770, y: 190 }, { x: 825, y: 210 }, { x: 880, y: 235 }]
+  };
+
   function getSegments() {
     if (level === 1) return blueSegmentsL1;
+    if (level === 6) return blueSegmentsL6;
     if (level >= 4) return blueSegmentsL4;
     return blueSegmentsL2;
   }
@@ -161,6 +205,14 @@
       return [
         { x: 210, y: 175, label: "J1" },
         { x: 500, y: 175, label: "J2" }
+      ];
+    }
+    if (level === 6) {
+      return [
+        { x: 140, y: 175, label: "J1" },
+        { x: 300, y: 175, label: "J2" },
+        { x: 470, y: 180, label: "J3" },
+        { x: 640, y: 175, label: "J4" }
       ];
     }
     if (level >= 4) {
@@ -222,6 +274,14 @@
       const j3Pts = j3Mode === "short" ? seg.j3Short : seg.j3Long;
       pts.push(...seg.mid2.slice(1));
       pts.push(...j3Pts.slice(1));
+    }
+    if (level === 6) {
+      return [
+        { x: 140, y: 175, label: "J1" },
+        { x: 300, y: 175, label: "J2" },
+        { x: 470, y: 180, label: "J3" },
+        { x: 640, y: 175, label: "J4" }
+      ];
     }
     if (level >= 4) {
       const j4Pts = j4Mode === "short" ? seg.j4Short : seg.j4Long;
@@ -285,7 +345,7 @@
     raceState = "running";
     winnerText = "";
 
-    blueTrain.speed = level === 1 ? 145 : level === 2 ? 175 : level === 3 ? 205 : level === 4 ? 225 : 240;
+    blueTrain.speed = level === 1 ? 145 : level === 2 ? 175 : level === 3 ? 205 : level === 4 ? 225 : level === 5 ? 240 : 250;
     blueTrain.dist = 0;
     blueTrain.lockedJ1 = false;
     blueTrain.lockedJ2 = false;
@@ -312,13 +372,21 @@
       shortTotal += pathLength(seg.mid2) + pathLength(seg.j3Short);
       longTotal += pathLength(seg.mid2) + pathLength(seg.j3Long);
     }
+    if (level === 6) {
+      return [
+        { x: 140, y: 175, label: "J1" },
+        { x: 300, y: 175, label: "J2" },
+        { x: 470, y: 180, label: "J3" },
+        { x: 640, y: 175, label: "J4" }
+      ];
+    }
     if (level >= 4) {
       baseLen += pathLength(seg.mid3);
       shortTotal += pathLength(seg.mid3) + pathLength(seg.j4Short);
       longTotal += pathLength(seg.mid3) + pathLength(seg.j4Long);
     }
     const avgBlueTime = ((shortTotal + longTotal) / 2) / blueTrain.speed;
-    const levelFactor = level === 1 ? 1.0 : level === 2 ? 0.96 : level === 3 ? 0.92 : level === 4 ? 0.90 : 0.88;
+    const levelFactor = level === 1 ? 1.0 : level === 2 ? 0.96 : level === 3 ? 0.92 : level === 4 ? 0.90 : level === 5 ? 0.88 : 0.87;
     redTrain.speed = pathLength(redPath) / (avgBlueTime * levelFactor);
 
     levelEl.textContent = level;
@@ -330,6 +398,7 @@
     nextLevel3Btn.style.display = level !== 3 && level3Unlocked ? "inline-block" : "none";
     nextLevel4Btn.style.display = level !== 4 && level4Unlocked ? "inline-block" : "none";
     nextLevel5Btn.style.display = level !== 5 && level5Unlocked ? "inline-block" : "none";
+    nextLevel6Btn.style.display = level !== 6 && level6Unlocked ? "inline-block" : "none";
     timerEl.textContent = "0.0s";
   }
 
@@ -354,6 +423,14 @@
     j2Mode = j2Mode === "short" ? "long" : "short";
     if (!blueTrain.lockedJ2) {
       blueTrain.activeJ2 = j2Mode;
+    }
+    if (level === 6) {
+      return [
+        { x: 140, y: 175, label: "J1" },
+        { x: 300, y: 175, label: "J2" },
+        { x: 470, y: 180, label: "J3" },
+        { x: 640, y: 175, label: "J4" }
+      ];
     }
     if (level >= 4) {
       j4Mode = j2Mode === "short" ? "long" : "short";
@@ -432,6 +509,10 @@
     level = 5;
     resetRace();
   });
+  nextLevel6Btn.addEventListener("click", () => {
+    level = 6;
+    resetRace();
+  });
   restartBtn.addEventListener("click", resetRace);
 
   window.addEventListener("keydown", (e) => {
@@ -484,6 +565,14 @@
       const j3Pts = blueTrain.activeJ3 === "short" ? seg.j3Short : seg.j3Long;
       pts.push(...seg.mid2.slice(1));
       pts.push(...j3Pts.slice(1));
+    }
+    if (level === 6) {
+      return [
+        { x: 140, y: 175, label: "J1" },
+        { x: 300, y: 175, label: "J2" },
+        { x: 470, y: 180, label: "J3" },
+        { x: 640, y: 175, label: "J4" }
+      ];
     }
     if (level >= 4) {
       const j4Pts = blueTrain.activeJ4 === "short" ? seg.j4Short : seg.j4Long;
@@ -547,7 +636,15 @@
       if (!blueTrain.lockedJ3 && nextBlueDist + NOSE_OFFSET >= j3TriggerDist) {
         blueTrain.lockedJ3 = true;
       }
-      if (level >= 4) {
+      if (level === 6) {
+      return [
+        { x: 140, y: 175, label: "J1" },
+        { x: 300, y: 175, label: "J2" },
+        { x: 470, y: 180, label: "J3" },
+        { x: 640, y: 175, label: "J4" }
+      ];
+    }
+    if (level >= 4) {
         const j3Len = pathLength(blueTrain.activeJ3 === "short" ? seg.j3Short : seg.j3Long);
         const mid3Len = pathLength(seg.mid3);
         const j4TriggerDist = j3TriggerDist + j3Len + mid3Len;
@@ -649,6 +746,12 @@
           level5Unlocked = true;
           nextLevel5Btn.style.display = "inline-block";
           winnerText = `LEVEL 4 VICTORY! +${totalPts} pts (${bonusLabel}) — Level 5 Unlocked!`;
+        } else if (level === 5 && !level6Unlocked) {
+          level6Unlocked = true;
+          nextLevel6Btn.style.display = "inline-block";
+          winnerText = `LEVEL 5 VICTORY! +${totalPts} pts (${bonusLabel}) — Level 6 Unlocked!`;
+        } else if (level === 6) {
+          winnerText = `LEVEL 6 VICTORY! +${totalPts} pts (${bonusLabel})`;
         } else if (level === 5) {
           winnerText = `LEVEL 5 VICTORY! +${totalPts} pts (${bonusLabel})`;
         } else if (level === 4) {
@@ -887,6 +990,14 @@
       drawTrack(j3Inactive, "rgba(56, 189, 248, 0.25)", 6, true);
     }
 
+    if (level === 6) {
+      return [
+        { x: 140, y: 175, label: "J1" },
+        { x: 300, y: 175, label: "J2" },
+        { x: 470, y: 180, label: "J3" },
+        { x: 640, y: 175, label: "J4" }
+      ];
+    }
     if (level >= 4) {
       const j4Inactive = j4Mode === "short" ? seg.j4Long : seg.j4Short;
       drawTrack(j4Inactive, "rgba(56, 189, 248, 0.25)", 6, true);
@@ -898,6 +1009,14 @@
     drawTrack(activeBlue, "#7dd3fc", 4, false, true);
 
     // Preview both affected rails (J2 and J4) with arrows in Level 4+
+    if (level === 6) {
+      return [
+        { x: 140, y: 175, label: "J1" },
+        { x: 300, y: 175, label: "J2" },
+        { x: 470, y: 180, label: "J3" },
+        { x: 640, y: 175, label: "J4" }
+      ];
+    }
     if (level >= 4) {
       const j2Pts = j2Mode === "short" ? seg.j2Short : seg.j2Long;
       const j4Pts = j4Mode === "short" ? seg.j4Short : seg.j4Long;
@@ -965,7 +1084,15 @@
       const j3Trigger = j2Trigger + j2Len + mid2Len;
       const appJ3 = !blueTrain.lockedJ3 && nose >= j3Trigger - 90 && nose < j3Trigger;
       drawJunction(positions[2], "J3", j3Mode, blueTrain.lockedJ3, appJ3);
-      if (level >= 4) {
+      if (level === 6) {
+      return [
+        { x: 140, y: 175, label: "J1" },
+        { x: 300, y: 175, label: "J2" },
+        { x: 470, y: 180, label: "J3" },
+        { x: 640, y: 175, label: "J4" }
+      ];
+    }
+    if (level >= 4) {
         const j3Len = pathLength(blueTrain.activeJ3 === "short" ? seg.j3Short : seg.j3Long);
         const mid3Len = pathLength(seg.mid3);
         const j4Trigger = j3Trigger + j3Len + mid3Len;
@@ -1161,7 +1288,7 @@
 
       ctx.fillStyle = "#94a3b8";
       ctx.font = "14px system-ui, sans-serif";
-      if (level === 5 && raceState === "won") {
+      if (level >= 5 && raceState === "won") {
         ctx.fillText(`FINAL SCORE: ${score} pts | Time: ${elapsed.toFixed(1)}s — Press R to Replay`, W / 2, H / 2 + 24);
       } else {
         ctx.fillText("Press R or click Retry to race again", W / 2, H / 2 + 24);
