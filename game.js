@@ -39,6 +39,7 @@
   let boostUsed = false;
   let boostTimer = 0;
   let wasBlockedThisRace = false;
+  const switchAnim = { 1: 0, 2: 0, 3: 0, 4: 0 };
 
   // Junction states for Blue track: "short" or "long"
   let j1Mode = "short";
@@ -325,6 +326,7 @@
   const blueTrain = {
     dist: 0,
     speed: 145, // px/sec
+    smoothAngle: 0,
     lockedJ1: false,
     lockedJ2: false,
     lockedJ3: false,
@@ -337,8 +339,16 @@
 
   const redTrain = {
     dist: 0,
-    speed: 142
+    speed: 142,
+    smoothAngle: 0
   };
+
+  function lerpAngle(a, b, t) {
+    let diff = b - a;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    return a + diff * Math.min(1, t);
+  }
 
   function resetRace() {
     elapsed = 0;
@@ -584,6 +594,9 @@
   }
 
   function update(dt) {
+    for (const k of [1, 2, 3, 4]) {
+      if (switchAnim[k] > 0) switchAnim[k] = Math.max(0, switchAnim[k] - dt);
+    }
     if (raceState !== "running") return;
 
     elapsed += dt;
@@ -1031,8 +1044,21 @@
     // Draw shared finish stripe
     drawFinishStripe();
 
-    // Draw junctions with approach markers and lock icons
+    // Draw junctions with approach markers, lock icons, and track-change ripples
     const positions = getJunctionPositions();
+    positions.forEach((pos, idx) => {
+      const anim = switchAnim[idx + 1];
+      if (anim > 0) {
+        const progress = 1 - anim / 0.35;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, 16 + progress * 22, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(56, 189, 248, ${(1 - progress).toFixed(2)})`;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.restore();
+      }
+    });
     const startLen = pathLength(seg.start);
     const j1Len = pathLength(blueTrain.activeJ1 === "short" ? seg.j1Short : seg.j1Long);
     const mid1Len = pathLength(seg.mid1);
@@ -1182,9 +1208,13 @@
       }
     });
 
-    // Draw trains
+    // Draw trains with smoothed heading along selected railway path
     const bluePose = samplePath(getActiveBluePath(), blueTrain.dist);
     const redPose = samplePath(redPath, redTrain.dist);
+    blueTrain.smoothAngle = lerpAngle(blueTrain.smoothAngle, bluePose.angle, 0.25);
+    redTrain.smoothAngle = lerpAngle(redTrain.smoothAngle, redPose.angle, 0.25);
+    bluePose.angle = blueTrain.smoothAngle;
+    redPose.angle = redTrain.smoothAngle;
 
     // Night Station headlight beams for Level 5
     if (level === 5) {
