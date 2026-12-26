@@ -233,10 +233,16 @@
   }
 
   // Level 1 railway signals: cycle between GREEN and RED
-  function getLevel1SignalState(index) {
+  function getLevel1SignalInfo(index) {
     // Staggered 4.0s cycle: 2.5s GREEN, 1.5s RED
     const phase = (elapsed + index * 2.0) % 4.0;
-    return phase < 2.5 ? "green" : "red";
+    const state = phase < 2.5 ? "green" : "red";
+    const countdown = state === "green" ? 2.5 - phase : 4.0 - phase;
+    return { state, countdown };
+  }
+
+  function getLevel1SignalState(index) {
+    return getLevel1SignalInfo(index).state;
   }
 
   // Maintenance carts for Level 3+ (placed on separate shortcuts, staggered cycles)
@@ -617,10 +623,16 @@
         const shortcutPts = shortCount * 100;
         const finishBonus = Math.max(10, Math.round(100 - elapsed * 10));
         const cleanBonus = !wasBlockedThisRace ? 50 : 0;
-        const totalPts = shortcutPts + finishBonus + cleanBonus;
+        const signalBonus = level === 1 ? 50 : 0;
+        const totalPts = shortcutPts + finishBonus + cleanBonus + signalBonus;
         score += totalPts;
         scoreEl.textContent = score;
-        const bonusLabel = cleanBonus > 0 ? `${shortCount}×100 + ${finishBonus} + ${cleanBonus} clean` : `${shortCount}×100 + ${finishBonus} bonus`;
+        const bonusLabel = [
+          `${shortCount}×100`,
+          `${finishBonus}`,
+          cleanBonus > 0 ? `${cleanBonus} clean` : null,
+          signalBonus > 0 ? `${signalBonus} signals` : null
+        ].filter(Boolean).join(" + ");
         if (level === 1 && !level2Unlocked) {
           level2Unlocked = true;
           nextLevelBtn.style.display = "inline-block";
@@ -914,12 +926,13 @@
     drawJunction(positions[0], "J1", j1Mode, blueTrain.lockedJ1, appJ1);
     drawJunction(positions[1], "J2", j2Mode, blueTrain.lockedJ2, appJ2);
 
-    // Railway signals for Level 1 (red/green controlling train movement)
+    // Railway signals for Level 1 (red/green controlling train movement + warnings & countdowns)
     if (level === 1) {
       [
-        { pos: positions[0], state: getLevel1SignalState(0) },
-        { pos: positions[1], state: getLevel1SignalState(1) }
+        { pos: positions[0], info: getLevel1SignalInfo(0) },
+        { pos: positions[1], info: getLevel1SignalInfo(1) }
       ].forEach((sig) => {
+        const { state, countdown } = sig.info;
         ctx.save();
         ctx.fillStyle = "#475569";
         ctx.fillRect(sig.pos.x - 24, sig.pos.y - 42, 4, 26);
@@ -927,8 +940,22 @@
         ctx.fillRect(sig.pos.x - 28, sig.pos.y - 48, 12, 14);
         ctx.beginPath();
         ctx.arc(sig.pos.x - 22, sig.pos.y - 41, 4, 0, Math.PI * 2);
-        ctx.fillStyle = sig.state === "red" ? "#ef4444" : "#22c55e";
+        ctx.fillStyle = state === "red" ? "#ef4444" : "#22c55e";
         ctx.fill();
+
+        // Countdown & warning label
+        ctx.font = "bold 10px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        if (state === "red") {
+          ctx.fillStyle = "#fca5a5";
+          ctx.fillText(`STOP ${countdown.toFixed(1)}s`, sig.pos.x - 22, sig.pos.y - 56);
+        } else if (countdown < 0.8) {
+          ctx.fillStyle = "#fde047";
+          ctx.fillText(`WARN ${countdown.toFixed(1)}s`, sig.pos.x - 22, sig.pos.y - 56);
+        } else {
+          ctx.fillStyle = "#86efac";
+          ctx.fillText(`${countdown.toFixed(1)}s`, sig.pos.x - 22, sig.pos.y - 56);
+        }
         ctx.restore();
       });
     }
@@ -1067,13 +1094,17 @@
 
     const boostLabel = !boostUsed ? "READY (3.0s)" : boostTimer > 0 ? `ACTIVE (${boostTimer.toFixed(1)}s)` : "EMPTY";
     const leadLabel = projLead >= 0 ? `+${projLead.toFixed(1)}s` : `${projLead.toFixed(1)}s`;
+    const routeParts = [j1Mode[0].toUpperCase(), j2Mode[0].toUpperCase()];
+    if (level >= 2) routeParts.push(j3Mode[0].toUpperCase());
+    if (level >= 4) routeParts.push(j4Mode[0].toUpperCase());
+    const routeStatus = routeParts.join("-");
 
     ctx.save();
     ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
-    ctx.fillRect(14, 12, 430, 28);
+    ctx.fillRect(14, 12, 540, 28);
     ctx.strokeStyle = "#334155";
     ctx.lineWidth = 1;
-    ctx.strokeRect(14, 12, 430, 28);
+    ctx.strokeRect(14, 12, 540, 28);
 
     ctx.font = "bold 12px system-ui, sans-serif";
     ctx.textAlign = "left";
@@ -1085,7 +1116,10 @@
     ctx.fillText(`DIST: ${Math.round(blueRem)}px`, 190, 26);
 
     ctx.fillStyle = projLead >= 0 ? "#4ade80" : "#f87171";
-    ctx.fillText(`PROJ: ${leadLabel}`, 310, 26);
+    ctx.fillText(`PROJ: ${leadLabel}`, 300, 26);
+
+    ctx.fillStyle = "#cbd5e1";
+    ctx.fillText(`ROUTE: ${routeStatus}`, 410, 26);
     ctx.restore();
 
     // Decision freeze banner
