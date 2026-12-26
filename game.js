@@ -1258,10 +1258,10 @@
 
     ctx.save();
     ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
-    ctx.fillRect(14, 12, 540, 28);
+    ctx.fillRect(14, 12, 660, 28);
     ctx.strokeStyle = "#334155";
     ctx.lineWidth = 1;
-    ctx.strokeRect(14, 12, 540, 28);
+    ctx.strokeRect(14, 12, 660, 28);
 
     ctx.font = "bold 12px system-ui, sans-serif";
     ctx.textAlign = "left";
@@ -1277,6 +1277,9 @@
 
     ctx.fillStyle = "#cbd5e1";
     ctx.fillText(`ROUTE: ${routeStatus}`, 410, 26);
+
+    ctx.fillStyle = "#4ade80";
+    ctx.fillText("SHORTCUT: +100", 535, 26);
     ctx.restore();
 
     // Decision freeze banner
